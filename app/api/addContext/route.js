@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
 import axios from 'axios';
 import { processHTML } from "@/app/api/htmlToText";
+import { splitIntoPieces, documentsFromNote } from "@/app/api/chunking";
 import { isValidHttpUrl } from "@/app/utils";
 import { getSignedInUser } from "@/app/api/auth";
 import { EMBEDDING_MODEL } from "@/app/api/embedding";
@@ -187,62 +188,6 @@ async function getEmbedding(text) {
     }
 }
 
-// Split text into smaller documents with a specified max size and overlap
-function splitTextIntoDocuments(text, maxSize = 1000, overlap=250) {
-    // Ensure overlap is less than maxSize
-    overlap = Math.min(overlap, maxSize - 1);
-
-    const sentences = text.match(/[^.!?]+[.!?]+|\S+/g) || [];
-    const documents = [];
-    let currentDoc = '';
-
-    for (let i = 0; i < sentences.length; i++) {
-        let sentence = sentences[i].trim();
-
-        while (sentence.length > maxSize) {
-            // If a single sentence is longer than maxSize, split it
-            const chunk = sentence.slice(0, maxSize);
-            const lastSpaceIndex = chunk.lastIndexOf(' ');
-
-            if (lastSpaceIndex > 0) {
-                documents.push(chunk.slice(0, lastSpaceIndex).trim());
-                sentence = sentence.slice(lastSpaceIndex).trim();
-            } else {
-                // If there's no space, just split at maxSize
-                documents.push(chunk);
-                sentence = sentence.slice(maxSize).trim();
-            }
-        }
-
-        // Process the (remaining) sentence
-        if (currentDoc.length + sentence.length > maxSize) {
-            if (currentDoc.length > 0) {
-                documents.push(currentDoc.trim());
-
-                // Create overlap
-                const words = currentDoc.split(' ');
-                currentDoc = '';
-                let overlapSize = 0;
-
-                while (words.length > 0 && overlapSize < overlap) {
-                    const word = words.pop();
-                    currentDoc = word + ' ' + currentDoc;
-                    overlapSize += word.length + 1;
-                }
-            }
-        }
-
-        currentDoc += sentence + ' ';
-    }
-
-    // Add the last document if it's not empty
-    if (currentDoc.trim().length > 0) {
-        documents.push(currentDoc.trim());
-    }
-
-    return documents;
-}
-
 // Fetch HTML content from a URL, retrying if necessary
 async function fetchWebContent(url, maxRetries = 3, retryDelay = 1000) {
     let attempt = 0;
@@ -280,9 +225,12 @@ export async function* generateDocumentsFromUrl(url) {
             headingStack = [text];
         } else if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tag)) {
 
-            // Yield the current document if it has content
-            if (currentDocument.trim()) {
-                for (const doc of splitTextIntoDocuments(currentDocument.trim())) {
+            // Yield the current document if it has content. A short leftover
+            // like "2024 — Now" usually belongs to the heading that follows,
+            // so it's carried into the next section instead.
+            const carried = currentDocument.trim().length < 40 ? currentDocument.trim() : '';
+            if (currentDocument.trim() && !carried) {
+                for (const doc of splitIntoPieces(currentDocument.trim())) {
                     yield {
                         content: headingStack.join(" > ") + " => " + doc,
                         metadata: { source: url },
@@ -304,7 +252,7 @@ export async function* generateDocumentsFromUrl(url) {
 
     // Yield any remaining content as a final document
     if (currentDocument.trim()) {
-        for (const doc of splitTextIntoDocuments(currentDocument.trim())) {
+        for (const doc of splitIntoPieces(currentDocument.trim())) {
             yield {
                 content: headingStack.join(" > ") + " => " + doc,
                 metadata: { source: url },
@@ -313,35 +261,7 @@ export async function* generateDocumentsFromUrl(url) {
     }
 }
 
-// Generate documents from plain text by splitting and organizing content
+// The searchable pieces of a typed note (see app/api/chunking.js)
 export async function* generateDocumentsFromText(text, userName) {
-    let currentDocument = '';
-    const lines = text.split('\n');
-
-    for (const line of lines) {
-        const trimmedLine = line.trim();
-        if (trimmedLine) {
-            // Start a new document if the current one is too long
-            if (currentDocument.length + trimmedLine.length > 2000) {
-                for (const doc of splitTextIntoDocuments(currentDocument)) {
-                    yield {
-                        content: doc,
-                        metadata: { source: userName },
-                    };
-                }
-                currentDocument = '';
-            }
-            currentDocument += `${trimmedLine}\n`;
-        }
-    }
-
-    // Yield any remaining content as a final document
-    if (currentDocument.trim()) {
-        for (const doc of splitTextIntoDocuments(currentDocument.trim())) {
-            yield {
-                content: doc,
-                metadata: { source: userName },
-            };
-        }
-    }
+    yield* documentsFromNote(text, userName);
 }

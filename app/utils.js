@@ -10,6 +10,15 @@ export function isValidHttpUrl(string) {
     return url.protocol === "http:" || url.protocol === "https:";
   }
 
+// Saved pieces look like "Title > Section => text". Returns the part after the
+// title as the section ("Training", or "Experience > AVID Tutor"), and the text.
+export function splitPieceLabel(content) {
+    const at = (content || "").indexOf(" => ");
+    if (at === -1) return { section: "", text: content || "" };
+    const path = content.slice(0, at).split(" > ");
+    return { section: (path.length > 1 ? path.slice(1) : path).join(" > "), text: content.slice(at + 4) };
+  }
+
 // A short, readable label for where a matched source came from:
 // a website shows its address, a typed note shows whose note it is.
 export function describeSource(metadata, currentUserId) {

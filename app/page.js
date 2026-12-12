@@ -1,7 +1,7 @@
 "use client"; // Indicates this is a client-side component
 
 // Import necessary modules and components
-import { isValidHttpUrl, describeSource } from './utils'; // URL check and source labels
+import { isValidHttpUrl, describeSource, splitPieceLabel } from './utils'; // URL check and source labels
 import {
   Box, Button, TextField, Checkbox, Select, MenuItem, CircularProgress,
   Typography, Paper, Grid, FormControlLabel, LinearProgress,
@@ -72,6 +72,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false); // Loading state for API calls
   const [newContext, setNewContext] = useState(""); // Stores new context input
   const [contextUsed, setContextUsed] = useState([]); // Stores the context used in responses
+  const [expandedSources, setExpandedSources] = useState([]); // Matched sources shown in full
   const [isUrl, setIsUrl] = useState(false); // Determines if input is a URL
   const [addingContextProgress, setAddingContextProgress] = useState(0); // Progress of adding context
   const messagesEndRef = useRef(null); // Reference to the end of the messages list for auto-scroll
@@ -335,6 +336,7 @@ export default function Home() {
             const data = JSON.parse(message);
             if (data.type === 'context') {
               setContextUsed(data.documents)
+              setExpandedSources([])
               setPanelTab("sources")
             } else if (data.type === 'content') {
               assistantResponse += data.content;
@@ -766,17 +768,45 @@ export default function Home() {
                         ? 'No matching sources'
                         : `${contextUsed.length} matched source${contextUsed.length === 1 ? '' : 's'}`}
                     </Typography>
-                    {contextUsed.map((context, index) => (
-                      <Paper key={index} elevation={1} sx={{
-                        p: 2,
-                        mb: 2,
-                        bgcolor: 'rgba(124, 77, 255, 0.1)',
-                        borderRadius: '10px',
-                      }}>
-                        <Typography variant="subtitle2" sx={{ color: '#e1bee7' }}>{describeSource(context.metadata, user?.uid)} · {Math.round(context.similarity * 100)}% match</Typography>
-                        <Typography variant="body2" sx={{ mt: 1 }}>&quot;{context.content}&quot;</Typography>
-                      </Paper>
-                    ))}
+                    {contextUsed.map((context, index) => {
+                      // Pieces are saved as "Title > Section => text"
+                      const { section, text } = splitPieceLabel(context.content);
+                      const isOpen = expandedSources.includes(index);
+                      return (
+                        <Paper key={index} elevation={1} sx={{
+                          p: 2,
+                          mb: 2,
+                          bgcolor: 'rgba(124, 77, 255, 0.1)',
+                          borderRadius: '10px',
+                        }}>
+                          <Typography variant="subtitle2" sx={{ color: '#e1bee7' }}>{describeSource(context.metadata, user?.uid)} · {Math.round(context.similarity * 100)}% match</Typography>
+                          {section && (
+                            <Typography variant="caption" component="div" noWrap title={section} sx={{ color: '#b3b3b3' }}>{section}</Typography>
+                          )}
+                          <Typography variant="body2" sx={{
+                            mt: 1,
+                            whiteSpace: 'pre-line',
+                            ...(isOpen ? {} : {
+                              display: '-webkit-box',
+                              WebkitLineClamp: 3,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }),
+                          }}>
+                            {text}
+                          </Typography>
+                          {text.length > 160 && (
+                            <Button
+                              size="small"
+                              onClick={() => setExpandedSources((open) => isOpen ? open.filter((i) => i !== index) : [...open, index])}
+                              sx={{ mt: 0.5, p: 0, minWidth: 0, textTransform: 'none', color: '#b388ff' }}
+                            >
+                              {isOpen ? 'Show less' : 'Show more'}
+                            </Button>
+                          )}
+                        </Paper>
+                      );
+                    })}
                     </>
                     )}
                   </Box>
