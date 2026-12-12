@@ -5,6 +5,7 @@ import axios from 'axios';
 import { parse } from 'node-html-parser';
 import { isValidHttpUrl } from "@/app/utils";
 import { getSignedInUser } from "@/app/api/auth";
+import { EMBEDDING_MODEL } from "@/app/api/embedding";
 
 // Initialize OpenAI and Supabase clients
 const openai = new OpenAI();
@@ -153,7 +154,7 @@ async function insertDocument(content, embedding, metadata) {
 async function getEmbedding(text) {
     try {
         const response = await openai.embeddings.create({
-            model: "text-embedding-ada-002",
+            model: EMBEDDING_MODEL,
             input: text,
         });
 

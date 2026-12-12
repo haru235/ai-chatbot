@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
 import { getSignedInUser } from "@/app/api/auth";
+import { EMBEDDING_MODEL, MATCH_THRESHOLD } from "@/app/api/embedding";
 
 // Initialize OpenAI client with API key from environment variables
 const openai = new OpenAI({
@@ -36,8 +37,9 @@ export async function POST(req) {
 
         // Call Supabase RPC function to match documents based on the query embedding
         const { data: documents, error } = await supabase.rpc("match_documents", {
-          query_embedding: await getEmbedding(query), // Get embedding for the query text
-          match_threshold: 0.70, // Threshold for document matching
+          // Search with a standalone version of the question, so follow-ups find the right notes
+          query_embedding: await getEmbedding(await buildSearchQuery(messages, query)),
+          match_threshold: MATCH_THRESHOLD, // How similar a note must be to count
           match_count: 5, // Number of documents to return
           user_id: useOnlyMyContext ? userId : null,
         });
@@ -92,12 +94,47 @@ export async function POST(req) {
   });
 }
 
+// Turns the latest message into a standalone search query using the recent
+// conversation, so a follow-up like "how much does it cost?" searches for what
+// "it" refers to. The first message of a chat is searched as typed.
+async function buildSearchQuery(messages, query) {
+  const recent = (messages || [])
+    .slice(0, -1) // the last message is the query itself
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .slice(-4)
+    .filter((m) => m.content && m.content !== "Ask me anything!");
+  if (!recent.some((m) => m.role === "user")) return query;
+
+  try {
+    const transcript = recent
+      .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 500)}`)
+      .join("\n");
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      temperature: 0,
+      max_tokens: 80,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Rewrite the user's latest message as a standalone search query, using the conversation only to resolve what it refers to. Keep it in the user's language. If it is already standalone or starts a new topic, return it unchanged. Reply with the query only.",
+        },
+        { role: "user", content: `Conversation:\n${transcript}\n\nLatest message: ${query}` },
+      ],
+    });
+    return completion.choices[0]?.message?.content?.trim() || query;
+  } catch (error) {
+    console.error("Error rewriting search query, using it as typed:", error);
+    return query;
+  }
+}
+
 // Helper function to get the embedding of a text using OpenAI's API
 async function getEmbedding(text) {
   try {
     // Request the embedding from OpenAI
     const response = await openai.embeddings.create({
-      model: "text-embedding-ada-002", // Specify the embedding model to use
+      model: EMBEDDING_MODEL, // Must match the model used when saving context
       input: text, // Input text to be embedded
     });
 

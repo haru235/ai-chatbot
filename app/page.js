@@ -1,7 +1,7 @@
 "use client"; // Indicates this is a client-side component
 
 // Import necessary modules and components
-import { isValidHttpUrl } from './utils'; // Utility function to validate URLs
+import { isValidHttpUrl, describeSource } from './utils'; // URL check and source labels
 import {
   Box, Button, TextField, Checkbox, Select, MenuItem, CircularProgress,
   Typography, Paper, Grid, FormControlLabel, LinearProgress, Divider,
@@ -610,7 +610,9 @@ export default function Home() {
                   <Divider sx={{ mb: 2, bgcolor: 'rgba(255, 255, 255, 0.1)' }} />
                   <Box sx={{ flexGrow: 1, overflowY: 'auto' }}>
                     <Typography variant="subtitle1" gutterBottom sx={{ color: '#b388ff' }}>
-                      {contextUsed.length > 0 ? `${contextUsed.length} Documents Matched:` : 'No Matched Documents'}
+                      {contextUsed.length === 0
+                        ? 'No matching sources'
+                        : `${contextUsed.length} matched source${contextUsed.length === 1 ? '' : 's'}`}
                     </Typography>
                     {contextUsed.map((context, index) => (
                       <Paper key={index} elevation={1} sx={{
@@ -619,7 +621,7 @@ export default function Home() {
                         bgcolor: 'rgba(124, 77, 255, 0.1)',
                         borderRadius: '10px',
                       }}>
-                        <Typography variant="subtitle2" sx={{ color: '#e1bee7' }}>Source: {context.metadata?.source} ({Math.round(context.similarity * 100)}% Match)</Typography>
+                        <Typography variant="subtitle2" sx={{ color: '#e1bee7' }}>{describeSource(context.metadata, user?.uid)} · {Math.round(context.similarity * 100)}% match</Typography>
                         <Typography variant="body2" sx={{ mt: 1 }}>&quot;{context.content}&quot;</Typography>
                       </Paper>
                     ))}
@@ -656,7 +658,7 @@ export default function Home() {
               2. Type your message in the text field at the bottom and click the send button.<br />
               3. To add context, use the right panel. You can add text directly or provide a URL.<br />
               4. Check &quot;Only use my context&quot; if you want the chatbot to use only your provided context.<br />
-              5. View matched documents in the right panel after sending a message.
+              5. See the sources used for each answer in the right panel.
             </Typography>
             <Button onClick={() => setInfoOpen(false)} sx={{ mt: 2, color: '#b388ff' }}>Close</Button>
           </Box>
