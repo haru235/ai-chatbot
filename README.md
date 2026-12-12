@@ -98,6 +98,8 @@ Before you begin, ensure you have met the following requirements:
    OPENAI_API_KEY=your_openai_api_key
    ```
 
+   Optional: set `CRON_SECRET` to any random string. The daily keep-alive job (`vercel.json` calls `/api/keepalive`) then only answers Vercel's scheduler. The job runs one tiny query a day so the free Supabase project is never paused for inactivity.
+
 5. Update Firestore security rules:
    Go to the Firebase Console, navigate to Firestore Database > Rules, and paste the rules from the `firestore.rules` file.
 
