@@ -1,19 +1,12 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
-import { createClient } from "@supabase/supabase-js";
 import axios from 'axios';
 import { processHTML } from "@/app/api/htmlToText";
 import { splitIntoPieces, documentsFromNote } from "@/app/api/chunking";
 import { isValidHttpUrl } from "@/app/utils";
 import { getSignedInUser } from "@/app/api/auth";
-import { EMBEDDING_MODEL } from "@/app/api/embedding";
+import { supabase } from "@/app/api/clients";
+import { getEmbedding } from "@/app/api/embedding";
 
-// Initialize OpenAI and Supabase clients
-const openai = new OpenAI();
-const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 // Handle POST requests. Adds a note or a website as a new context, or, with
 // contextId, replaces an existing one: new text for a note, a fresh copy of the
@@ -169,24 +162,6 @@ async function insertDocument(content, embedding, metadata, contextId) {
     if (error) throw error;
 }
 
-// Get an embedding for a given text using OpenAI
-async function getEmbedding(text) {
-    try {
-        const response = await openai.embeddings.create({
-            model: EMBEDDING_MODEL,
-            input: text,
-        });
-
-        if (!response.data?.[0]?.embedding) {
-            throw new Error('Invalid embedding response');
-        }
-
-        return response.data[0].embedding;
-    } catch (error) {
-        console.error('Error getting embedding:', error);
-        throw error;
-    }
-}
 
 // Fetch HTML content from a URL, retrying if necessary
 async function fetchWebContent(url, maxRetries = 3, retryDelay = 1000) {

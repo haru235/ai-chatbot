@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/app/api/clients";
 
 // Supabase pauses free projects after a week without database activity.
 // A Vercel Cron Job (see vercel.json) calls this once a day to run one tiny
@@ -16,10 +16,6 @@ export async function GET(req) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
   const { error } = await supabase.from("documents").select("id").limit(1);
 
   if (error) {

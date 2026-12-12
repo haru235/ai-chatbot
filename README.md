@@ -4,16 +4,20 @@ This project is a real-time chat application built with Next.js, React, Firebase
 
 ## Features
 
-- User authentication with Google Sign-In
-- Real-time messaging using Firebase Firestore
-- Streaming responses from an AI assistant (using OpenAI's GPT model)
-- Responsive UI built with Material-UI
+- Google Sign-In with Firebase; the API routes only accept verified sign-ins
+- Add context as text or from a website, then see, edit, refresh or delete it under "My context"
+- Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
+- "Only use my context" to answer strictly from your notes, without general knowledge
+- Matched sources shown beside each answer
+- Replies in the language you write in, or one you pick
+- Chat history in Firestore, with Clear chat
+- Streaming responses, and a responsive UI built with Material UI
 
 ## Prerequisites
 
 Before you begin, ensure you have met the following requirements:
 
-- Node.js (v14 or later)
+- Node.js 18.17 or later
 - npm or yarn
 - A Firebase and Supabase account and project
 - An OpenAI API key
@@ -38,6 +42,7 @@ Before you begin, ensure you have met the following requirements:
    - Create a new project in the [Firebase Console](https://console.firebase.google.com/)
    - Enable Google Sign-In in the Authentication section
    - Create a Firestore database
+   - Add a composite index on the `messages` collection: `userId` ascending, then `timestamp` ascending (the chat history query needs it; the browser console links to it if it's missing)
   
 4. Set up your Supabase project:
 
@@ -84,7 +89,7 @@ Before you begin, ensure you have met the following requirements:
      ```
    - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
 
-4. Set up your environment variables:
+5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:
 
    ```
@@ -101,22 +106,23 @@ Before you begin, ensure you have met the following requirements:
 
    Optional: set `CRON_SECRET` to any random string. The daily keep-alive job (`vercel.json` calls `/api/keepalive`) then only answers Vercel's scheduler. The job runs one tiny query a day so the free Supabase project is never paused for inactivity.
 
-5. Update Firestore security rules:
+6. Update Firestore security rules:
    Go to the Firebase Console, navigate to Firestore Database > Rules, and paste the rules from the `firestore.rules` file.
 
-6. Run the development server:
+7. Run the development server:
 
    ```
    npm run dev
    ```
 
-7. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+8. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 ## Usage
 
 1. Sign in using your Google account
-2. Start chatting! Type a message and press send
-3. The AI assistant will respond in real-time
+2. Add context in the right panel: type a note, or tick "Add Website" and enter an address
+3. Ask questions. The sources used for each answer appear under "Matched sources"
+4. Manage what you've added under "My context", and start over with Clear chat
 
 ## Contributing
 

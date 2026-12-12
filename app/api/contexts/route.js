@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { getSignedInUser } from "@/app/api/auth";
+import { supabase } from "@/app/api/clients";
 
 // The list is per user and changes often, so never cache it
 export const dynamic = "force-dynamic";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 // GET: the signed-in user's contexts, newest first, with how many searchable
 // pieces each one has. Editing and refreshing go through /api/addContext.

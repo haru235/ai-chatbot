@@ -3,7 +3,7 @@
 // Import necessary modules and components
 import { isValidHttpUrl, describeSource, splitPieceLabel } from './utils'; // URL check and source labels
 import {
-  Box, Button, TextField, Checkbox, Select, MenuItem, CircularProgress,
+  Box, Button, TextField, Checkbox, CircularProgress,
   Typography, Paper, Grid, FormControlLabel, LinearProgress,
   Autocomplete,
   Modal,
@@ -24,7 +24,7 @@ import {
   getFirestore, collection, addDoc, query, where,
   orderBy, onSnapshot, updateDoc, doc, getDocs, writeBatch
 } from "firebase/firestore"; // Firebase Firestore functions
-import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI conponents for Icons
+import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI icons
 import languages from '@cospired/i18n-iso-languages' // Used to get languages
 import englishLanguageNames from '@cospired/i18n-iso-languages/langs/en.json';
 import ReactMarkdown from 'react-markdown'; // For formatting response from openai
@@ -97,21 +97,6 @@ export default function Home() {
   const [deleting, setDeleting] = useState(null); // The context waiting for delete confirmation
   const [confirmClear, setConfirmClear] = useState(false); // Clear chat dialog open
 
-  // Effect to monitor authentication state changes
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      setUser(user);
-      if (user) {
-        loadMessages(user.uid); // Load messages if user is signed in
-        loadMyContexts(); // and the context they've added
-      } else {
-        setMessages([]); // Clear messages if user is signed out
-        setMyContexts([]);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
   // Effect to auto-scroll to the latest message
   useEffect(() => {
     if (messagesEndRef.current) {
@@ -180,6 +165,27 @@ export default function Home() {
       setContextsError(error.message);
     }
   }, []);
+
+  // Effect to monitor authentication state changes
+  useEffect(() => {
+    let stopMessages = null; // stops listening to the previous user's chat
+    const unsubscribe = auth.onAuthStateChanged((user) => {
+      stopMessages?.();
+      stopMessages = null;
+      setUser(user);
+      if (user) {
+        stopMessages = loadMessages(user.uid); // Load messages if user is signed in
+        loadMyContexts(); // and the context they've added
+      } else {
+        setMessages([]); // Clear messages if user is signed out
+        setMyContexts([]);
+      }
+    });
+    return () => {
+      unsubscribe();
+      stopMessages?.();
+    };
+  }, [loadMessages, loadMyContexts]);
 
   // Saves context through /api/addContext and follows its progress.
   // body is { text, isUrl } to add, { contextId, text } to edit a note,
@@ -582,6 +588,7 @@ export default function Home() {
                               </a>
                             ),
                             img: ({ alt, src }) => (
+                              // eslint-disable-next-line @next/next/no-img-element -- images in replies come from any site, with unknown sizes
                               <img alt={alt} src={src} style={{ maxWidth: '100%', borderRadius: '4px' }} />
                             ),
                             table: ({ children }) => (

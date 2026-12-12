@@ -1,19 +1,8 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
-import { createClient } from "@supabase/supabase-js";
 import { getSignedInUser } from "@/app/api/auth";
-import { EMBEDDING_MODEL, MATCH_THRESHOLD } from "@/app/api/embedding";
+import { openai, supabase } from "@/app/api/clients";
+import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
 
-// Initialize OpenAI client with API key from environment variables
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
-
-// Initialize Supabase client with URL and service role key from environment variables
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 // POST request handler function
 export async function POST(req) {
@@ -38,7 +27,7 @@ export async function POST(req) {
         const language = typeof requestedLanguage === "string" && /^[\p{L} ()'-]{2,40}$/u.test(requestedLanguage.trim())
           ? requestedLanguage.trim()
           : null;
-        console.log("Received request:", { messages, query, useOnlyMyContext, userId, language });
+        console.log("Chat request:", { messages: messages?.length, useOnlyMyContext, language });
 
         // Call Supabase RPC function to match documents based on the query embedding
         const { data: documents, error } = await supabase.rpc("match_documents", {
@@ -54,7 +43,7 @@ export async function POST(req) {
           throw new Error("Failed to retrieve relevant documents");
         }
 
-        console.log(`${documents.length} contexts found!`);
+        console.log(`${documents.length} matching notes`);
 
         // Send matched documents as context to the client
         controller.enqueue(encoder.encode(JSON.stringify({ type: 'context', documents }) + '\n'));
@@ -174,25 +163,3 @@ async function buildSearchQuery(messages, query) {
   }
 }
 
-// Helper function to get the embedding of a text using OpenAI's API
-async function getEmbedding(text) {
-  try {
-    // Request the embedding from OpenAI
-    const response = await openai.embeddings.create({
-      model: EMBEDDING_MODEL, // Must match the model used when saving context
-      input: text, // Input text to be embedded
-    });
-
-    // Check for a valid embedding response
-    if (!response.data?.[0]?.embedding) {
-      throw new Error('Invalid embedding response');
-    }
-
-    // Return the embedding vector
-    return response.data[0].embedding;
-  } catch (error) {
-    // Handle and log errors in the embedding process
-    console.error('Error getting embedding:', error);
-    throw error;
-  }
-}
