@@ -57,7 +57,12 @@ export async function POST(req) {
         // Combine the contents of all matched documents into a single context string
         const context = documents.map(doc => doc.content).join("\n\n");
         // Create a system prompt incorporating the context for the AI to generate a response
-        const systemPrompt = `Context: ${context}\nAnswer based on given context. If no context, answer with general knowledge. Always respond in ${language}. Translate your response to ${language}, regardless of the input language.`;
+        // With "Only use my context" on, answer strictly from the user's notes;
+        // otherwise prefer the notes and fall back to general knowledge.
+        const answerRule = useOnlyMyContext
+          ? "Answer only from the context above, which comes from the user's own notes. Do not use outside or general knowledge. If the context is empty or does not answer the question, say that the user's notes don't cover it and suggest adding context about it."
+          : "Answer based on the context above. If it is empty or does not cover the question, answer with general knowledge.";
+        const systemPrompt = `Context: ${context || "(none)"}\n${answerRule} Always respond in ${language}. Translate your response to ${language}, regardless of the input language.`;
 
         // Generate a streaming completion using OpenAI's API
         const completionStream = await openai.chat.completions.create({
