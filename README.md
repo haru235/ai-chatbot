@@ -82,6 +82,7 @@ Before you begin, ensure you have met the following requirements:
      END;
      $$;
      ```
+   - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
 
 4. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:

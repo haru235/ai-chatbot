@@ -4,14 +4,16 @@
 import { isValidHttpUrl, describeSource } from './utils'; // URL check and source labels
 import {
   Box, Button, TextField, Checkbox, Select, MenuItem, CircularProgress,
-  Typography, Paper, Grid, FormControlLabel, LinearProgress, Divider,
+  Typography, Paper, Grid, FormControlLabel, LinearProgress,
   Autocomplete,
   Modal,
   Tooltip,
   IconButton,
   Chip,
   ThemeProvider,
-  createTheme
+  createTheme,
+  Tabs, Tab,
+  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions
 } from '@mui/material'; // MUI components for UI
 import { useState, useEffect, useRef, useCallback } from "react"; // React hooks
 import { initializeApp } from "firebase/app"; // Firebase initialization
@@ -22,7 +24,7 @@ import {
   getFirestore, collection, addDoc, query, where,
   orderBy, onSnapshot, updateDoc, doc
 } from "firebase/firestore"; // Firebase Firestore functions
-import { Send, Add, Logout, Login, Info } from '@mui/icons-material'; // MUI conponents for Icons
+import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes } from '@mui/icons-material'; // MUI conponents for Icons
 import languages from '@cospired/i18n-iso-languages' // Used to get languages
 import ReactMarkdown from 'react-markdown'; // For formatting response from openai
 
@@ -76,13 +78,23 @@ export default function Home() {
   const [useOnlyMyContext, setUseOnlyMyContext] = useState(false); // Toggle only using context added by user
   const [language, setLanguage] = useState({ code: "en", name: "English" }); // Language the chatbot will reply with
   const [infoOpen, setInfoOpen] = useState(false); // Toggle info
+  const [panelTab, setPanelTab] = useState("sources"); // Right panel: "sources" (matched) or "mine" (my context)
+  const [myContexts, setMyContexts] = useState([]); // Notes and websites the user has added
+  const [contextsError, setContextsError] = useState(""); // Why the list couldn't load, if it couldn't
+  const [editing, setEditing] = useState(null); // { id, text } of the note being edited
+  const [deleting, setDeleting] = useState(null); // The context waiting for delete confirmation
 
   // Effect to monitor authentication state changes
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((user) => {
       setUser(user);
-      if (user) loadMessages(user.uid); // Load messages if user is signed in
-      else setMessages([]); // Clear messages if user is signed out
+      if (user) {
+        loadMessages(user.uid); // Load messages if user is signed in
+        loadMyContexts(); // and the context they've added
+      } else {
+        setMessages([]); // Clear messages if user is signed out
+        setMyContexts([]);
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -131,68 +143,128 @@ export default function Home() {
     }
   };
 
-  // Function to handle adding context or URL
-  const handleAddContext = async () => {
-    setIsLoading(true);
-    setAddingContextProgress(0);
+  // fetch() with the signed-in user's token, which the API routes require
+  const authedFetch = async (url, options = {}) => {
+    const token = await auth.currentUser?.getIdToken();
+    return fetch(url, {
+      ...options,
+      headers: { ...options.headers, Authorization: `Bearer ${token}` },
+    });
+  };
 
+  // Loads the list of context the user has added
+  const loadMyContexts = useCallback(async () => {
+    if (!auth.currentUser) return;
     try {
-      if (!newContext) {
-        throw new Error("Context or URL must be provided");
-      }
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch("/api/contexts", { headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP error! Status: ${response.status}`);
+      setMyContexts(data.contexts);
+      setContextsError("");
+    } catch (error) {
+      console.error("Error loading context:", error);
+      setContextsError(error.message);
+    }
+  }, []);
 
-      if (isUrl && !isValidHttpUrl(newContext)) {
-        throw new Error("Invalid URL provided");
-      }
-
-      const response = await fetch("/api/addContext", {
+  // Saves context through /api/addContext and follows its progress.
+  // body is { text, isUrl } to add, { contextId, text } to edit a note,
+  // or { contextId } to refresh a website. Throws if the server reports an error.
+  const saveContext = async (body) => {
+    setIsLoading(true);
+    setAddingContextProgress(1);
+    try {
+      const response = await authedFetch("/api/addContext", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${await user.getIdToken()}`,
-        },
-        body: JSON.stringify({
-          text: newContext,
-          isUrl: isUrl,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
       });
-
       if (!response.ok) {
         throw new Error(`HTTP error! Status: ${response.status}`);
       }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-
+      let buffer = "";
+      let serverError = null;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split('\n').filter(line => line.trim() !== '');
-
-        for (const line of lines) {
-          try {
-            const data = JSON.parse(line);
-            if (data.percentage !== undefined) {
-              setAddingContextProgress(data.percentage);
-            } else if (data.error) {
-              throw new Error(data.error);
-            }
-          } catch (error) {
-            console.error("Error parsing chunk:", error);
-          }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep a partial line for the next chunk
+        for (const line of lines.filter((l) => l.trim())) {
+          const data = JSON.parse(line);
+          if (data.error) serverError = data.error;
+          else if (data.percentage !== undefined) setAddingContextProgress(Math.max(1, data.percentage));
         }
       }
-
-      setNewContext("");
-      setIsUrl(false);
-    } catch (error) {
-      console.error("Error adding context:", error);
-      alert(`Failed to add context: ${error.message}`);
+      if (serverError) throw new Error(serverError);
     } finally {
       setIsLoading(false);
       setAddingContextProgress(0);
+      loadMyContexts();
+    }
+  };
+
+  // Function to handle adding context or URL
+  const handleAddContext = async () => {
+    try {
+      if (!newContext.trim()) {
+        throw new Error("Context or URL must be provided");
+      }
+      if (isUrl && !isValidHttpUrl(newContext.trim())) {
+        throw new Error("Invalid URL provided");
+      }
+      await saveContext({ text: newContext, isUrl });
+      setNewContext("");
+      setIsUrl(false);
+      setPanelTab("mine");
+    } catch (error) {
+      console.error("Error adding context:", error);
+      alert(`Failed to add context: ${error.message}`);
+    }
+  };
+
+  // Saves the edited text of a note
+  const handleSaveEdit = async () => {
+    const { id, text } = editing;
+    if (!text.trim()) return alert("A note can't be empty. Delete it instead.");
+    setEditing(null);
+    try {
+      await saveContext({ contextId: id, text });
+    } catch (error) {
+      console.error("Error saving note:", error);
+      alert(`Failed to save the note: ${error.message}`);
+    }
+  };
+
+  // Reads a website again, replacing its saved copy
+  const handleRefresh = async (context) => {
+    try {
+      await saveContext({ contextId: context.id });
+    } catch (error) {
+      console.error("Error refreshing website:", error);
+      alert(`Failed to refresh the website: ${error.message}`);
+    }
+  };
+
+  // Deletes a note or website and everything saved from it
+  const handleDelete = async () => {
+    const context = deleting;
+    setDeleting(null);
+    try {
+      const response = await authedFetch(`/api/contexts?id=${encodeURIComponent(context.id)}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP error! Status: ${response.status}`);
+      }
+      setMyContexts((list) => list.filter((c) => c.id !== context.id));
+    } catch (error) {
+      console.error("Error deleting context:", error);
+      alert(`Failed to delete: ${error.message}`);
+      loadMyContexts();
     }
   };
 
@@ -263,6 +335,7 @@ export default function Home() {
             const data = JSON.parse(message);
             if (data.type === 'context') {
               setContextUsed(data.documents)
+              setPanelTab("sources")
             } else if (data.type === 'content') {
               assistantResponse += data.content;
               await updateDoc(doc(db, "messages", assistantMessageRef.id), {
@@ -607,8 +680,87 @@ export default function Home() {
                       }}
                     />
                   )}
-                  <Divider sx={{ mb: 2, bgcolor: 'rgba(255, 255, 255, 0.1)' }} />
+                  <Tabs
+                    value={panelTab}
+                    onChange={(e, value) => setPanelTab(value)}
+                    variant="fullWidth"
+                    textColor="inherit"
+                    sx={{
+                      mb: 2,
+                      minHeight: 40,
+                      borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+                      '& .MuiTab-root': { minHeight: 40, textTransform: 'none', color: '#b3b3b3' },
+                      '& .Mui-selected': { color: '#b388ff' },
+                      '& .MuiTabs-indicator': { bgcolor: '#7c4dff' },
+                    }}
+                  >
+                    <Tab value="sources" label="Matched sources" />
+                    <Tab value="mine" label={`My context${myContexts.length ? ` (${myContexts.length})` : ''}`} />
+                  </Tabs>
                   <Box sx={{ flexGrow: 1, overflowY: 'auto' }}>
+                    {panelTab === "mine" ? (
+                      <>
+                        {contextsError && (
+                          <Typography variant="body2" sx={{ color: '#ff8a80', mb: 2 }}>
+                            Couldn&apos;t load your context: {contextsError}
+                          </Typography>
+                        )}
+                        {!contextsError && myContexts.length === 0 && (
+                          <Typography variant="body2" sx={{ color: '#b3b3b3' }}>
+                            Nothing added yet. Notes and websites you add will show up here.
+                          </Typography>
+                        )}
+                        {myContexts.map((context) => (
+                          <Paper key={context.id} elevation={1} sx={{
+                            p: 1.5,
+                            pl: 2,
+                            mb: 1.5,
+                            bgcolor: 'rgba(124, 77, 255, 0.1)',
+                            borderRadius: '10px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1,
+                          }}>
+                            {context.kind === 'url'
+                              ? <Language fontSize="small" sx={{ color: '#b388ff' }} />
+                              : <Notes fontSize="small" sx={{ color: '#b388ff' }} />}
+                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                              <Typography variant="body2" noWrap title={context.kind === 'url' ? context.source : context.content}>
+                                {context.kind === 'url' ? describeSource({ source: context.source }) : context.title}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#b3b3b3' }}>
+                                {context.kind === 'url' ? 'Website' : 'Note'} · {context.pieces} piece{context.pieces === 1 ? '' : 's'} · {new Date(context.updated_at).toLocaleDateString()}
+                              </Typography>
+                            </Box>
+                            {context.kind === 'url' ? (
+                              <Tooltip title="Read the website again">
+                                <span>
+                                  <IconButton size="small" disabled={isLoading} onClick={() => handleRefresh(context)} aria-label="Refresh website">
+                                    <Refresh fontSize="small" />
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            ) : (
+                              <Tooltip title="Edit note">
+                                <span>
+                                  <IconButton size="small" disabled={isLoading} onClick={() => setEditing({ id: context.id, text: context.content || '' })} aria-label="Edit note">
+                                    <Edit fontSize="small" />
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            )}
+                            <Tooltip title="Delete">
+                              <span>
+                                <IconButton size="small" disabled={isLoading} onClick={() => setDeleting(context)} aria-label="Delete">
+                                  <DeleteOutline fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          </Paper>
+                        ))}
+                      </>
+                    ) : (
+                    <>
                     <Typography variant="subtitle1" gutterBottom sx={{ color: '#b388ff' }}>
                       {contextUsed.length === 0
                         ? 'No matching sources'
@@ -625,12 +777,50 @@ export default function Home() {
                         <Typography variant="body2" sx={{ mt: 1 }}>&quot;{context.content}&quot;</Typography>
                       </Paper>
                     ))}
+                    </>
+                    )}
                   </Box>
                 </Grid>
               </>
             )}
           </Grid>
         </Paper>
+
+        {/* Edit a note */}
+        <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} fullWidth maxWidth="sm">
+          <DialogTitle sx={{ color: '#b388ff' }}>Edit note</DialogTitle>
+          <DialogContent>
+            <TextField
+              value={editing?.text ?? ''}
+              onChange={(e) => setEditing((current) => ({ ...current, text: e.target.value }))}
+              multiline
+              minRows={6}
+              maxRows={16}
+              fullWidth
+              autoFocus
+              sx={{ mt: 1 }}
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setEditing(null)} sx={{ color: '#b3b3b3' }}>Cancel</Button>
+            <Button onClick={handleSaveEdit} variant="contained" sx={{ bgcolor: '#7c4dff', '&:hover': { bgcolor: '#651fff' } }}>Save</Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Confirm a delete */}
+        <Dialog open={Boolean(deleting)} onClose={() => setDeleting(null)}>
+          <DialogTitle>Delete this {deleting?.kind === 'url' ? 'website' : 'note'}?</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              &quot;{deleting?.kind === 'url' ? deleting?.source : deleting?.title}&quot; will be removed, and the chatbot
+              won&apos;t use it anymore. This can&apos;t be undone.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDeleting(null)} sx={{ color: '#b3b3b3' }}>Cancel</Button>
+            <Button onClick={handleDelete} color="error" variant="contained">Delete</Button>
+          </DialogActions>
+        </Dialog>
 
         <Modal
           open={infoOpen}
@@ -656,7 +846,7 @@ export default function Home() {
             <Typography id="info-modal-description" sx={{ mt: 2, color: '#e1bee7' }}>
               1. Select your preferred language from the dropdown menu.<br />
               2. Type your message in the text field at the bottom and click the send button.<br />
-              3. To add context, use the right panel. You can add text directly or provide a URL.<br />
+              3. To add context, use the right panel. You can add text directly or provide a URL. Edit or delete it under &quot;My context&quot;.<br />
               4. Check &quot;Only use my context&quot; if you want the chatbot to use only your provided context.<br />
               5. See the sources used for each answer in the right panel.
             </Typography>
