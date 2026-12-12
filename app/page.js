@@ -147,12 +147,13 @@ export default function Home() {
 
       const response = await fetch("/api/addContext", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
         body: JSON.stringify({
           text: newContext,
           isUrl: isUrl,
-          userName: user.displayName,
-          userId: user.uid,
         }),
       });
 
@@ -230,13 +231,15 @@ export default function Home() {
         messages: [...messages, userMessage].map(({ role, content }) => ({ role, content })),
         query: message,
         useOnlyMyContext: useOnlyMyContext,
-        userId: user.uid,
         language: language ? language.name : "English",
       };
 
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await user.getIdToken()}`,
+        },
         body: JSON.stringify(requestPayload),
       });
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
+import { getSignedInUser } from "@/app/api/auth";
 
 // Initialize OpenAI client with API key from environment variables
 const openai = new OpenAI({
@@ -15,6 +16,12 @@ const supabase = createClient(
 
 // POST request handler function
 export async function POST(req) {
+  // Only signed-in users may chat
+  const user = await getSignedInUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
+
   // Encoder to encode response data
   const encoder = new TextEncoder();
 
@@ -23,7 +30,8 @@ export async function POST(req) {
     async start(controller) {
       try {
         // Parse JSON body of the request to extract messages and query
-        const { messages, query, useOnlyMyContext, userId, language } = await req.json();
+        const { messages, query, useOnlyMyContext, language } = await req.json();
+        const userId = user.uid; // from the verified token, not the request body
         console.log("Received request:", { messages, query, useOnlyMyContext, userId, language });
 
         // Call Supabase RPC function to match documents based on the query embedding

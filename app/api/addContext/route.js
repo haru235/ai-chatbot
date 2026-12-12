@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import axios from 'axios';
 import { parse } from 'node-html-parser';
 import { isValidHttpUrl } from "@/app/utils";
+import { getSignedInUser } from "@/app/api/auth";
 
 // Initialize OpenAI and Supabase clients
 const openai = new OpenAI();
@@ -14,13 +15,22 @@ const supabase = createClient(
 
 // Handle POST requests
 export async function POST(req) {
+    // Only signed-in users may add context
+    const user = await getSignedInUser(req);
+    if (!user) {
+        return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+    }
+
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream({
         async start(controller) {
             try {
                 // Extract data from the request
-                const { text, isUrl, userName, userId } = await req.json();
+                const { text, isUrl } = await req.json();
+                // Who is adding comes from the verified token, not the request body
+                const userId = user.uid;
+                const userName = user.name;
 
                 // Validate that either text or URL is provided
                 if (!text) {
