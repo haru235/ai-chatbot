@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
 import axios from 'axios';
-import { parse } from 'node-html-parser';
+import { processHTML } from "@/app/api/htmlToText";
 import { isValidHttpUrl } from "@/app/utils";
 import { getSignedInUser } from "@/app/api/auth";
 import { EMBEDDING_MODEL } from "@/app/api/embedding";
@@ -247,32 +247,6 @@ async function fetchWebContent(url, maxRetries = 3, retryDelay = 1000) {
     }
 }
 
-// Parse HTML content and yield text elements like headers, paragraphs, and list items
-function* processHTML(html) {
-    // Parse the HTML content
-    const root = parse(html);
-
-    // Extract the title of the page
-    const titleElement = root.querySelector('title');
-    const title = titleElement ? titleElement.text.trim() : 'No Title';
-    yield { tag: 'title', text: title };
-
-    // Query for relevant elements: headers, paragraphs, and list items
-    const elements = root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li');
-
-    // Iterate over the selected elements
-    for (const element of elements) {
-        // Convert the tag name to lowercase
-        const tagName = element.tagName.toLowerCase();
-        // Trim and clean the text content
-        const text = element.text.trim().replace(/\s+/g, ' ');
-        // Only yield non-empty text
-        if (text) {
-            yield { tag: tagName, text };
-        }
-    }
-}
-
 // Generate documents from a URL by splitting and organizing content
 export async function* generateDocumentsFromUrl(url) {
     const html = await fetchWebContent(url);
@@ -305,7 +279,8 @@ export async function* generateDocumentsFromUrl(url) {
         }
 
         // Add text to the current document
-        currentDocument += isNewSection ? '' : ` ${text}`;
+        // (one piece per line, so labels and values from separate blocks don't run together)
+        currentDocument += isNewSection ? '' : `\n${text}`;
         isNewSection = false;
     }
 
