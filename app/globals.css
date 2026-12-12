@@ -3,3 +3,13 @@
   padding: 0;
   margin: 0;
 }
+
+/* The app is dark: use dark built-in controls, and slim, quiet scrollbars */
+html {
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(179, 136, 255, 0.35) transparent;
+}

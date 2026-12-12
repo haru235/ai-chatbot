@@ -473,8 +473,9 @@ export default function Home() {
             ) : (
               <>
                 <Grid item xs={12} md={7} sx={{ p: 3, display: 'flex', flexDirection: 'column', height: 'calc(80vh - 64px)' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}>
                     <Autocomplete
+                      size="small"
                       options={LANGUAGE_OPTIONS}
                       disableClearable
                       isOptionEqualToValue={(option, value) => option.code === value.code}
@@ -487,7 +488,7 @@ export default function Home() {
                           label="Reply language"
                           variant="outlined"
                           sx={{
-                            width: 220,
+                            width: 240,
                             '& .MuiOutlinedInput-root': {
                               '& fieldset': {
                                 borderColor: 'rgba(179, 136, 255, 0.5)',
@@ -514,6 +515,7 @@ export default function Home() {
                         />
                       }
                       label="Only use my context"
+                      sx={{ ml: 'auto', mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.9rem' } }}
                     />
                     <Tooltip title="Delete this conversation">
                       <span>
@@ -522,7 +524,7 @@ export default function Home() {
                           startIcon={<DeleteSweep />}
                           onClick={() => setConfirmClear(true)}
                           disabled={isLoading || messages.length <= 1}
-                          sx={{ color: '#b388ff', textTransform: 'none', alignSelf: 'center' }}
+                          sx={{ color: '#b388ff', textTransform: 'none', fontSize: '0.9rem' }}
                         >
                           Clear chat
                         </Button>
@@ -678,7 +680,7 @@ export default function Home() {
                       />
                     }
                     label="Add Website"
-                    sx={{ mb: 2 }}
+                    sx={{ mb: 2, '& .MuiFormControlLabel-label': { fontSize: '0.9rem' } }}
                   />
                   <TextField
                     label={isUrl ? "Enter URL" : "Enter Context"}
