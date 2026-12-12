@@ -22,11 +22,22 @@ import {
 } from "firebase/auth"; // Firebase authentication functions
 import {
   getFirestore, collection, addDoc, query, where,
-  orderBy, onSnapshot, updateDoc, doc
+  orderBy, onSnapshot, updateDoc, doc, getDocs, writeBatch
 } from "firebase/firestore"; // Firebase Firestore functions
-import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes } from '@mui/icons-material'; // MUI conponents for Icons
+import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI conponents for Icons
 import languages from '@cospired/i18n-iso-languages' // Used to get languages
+import englishLanguageNames from '@cospired/i18n-iso-languages/langs/en.json';
 import ReactMarkdown from 'react-markdown'; // For formatting response from openai
+
+// Reply language choices: "Same as my message" first, then every language by name
+languages.registerLocale(englishLanguageNames);
+const SAME_AS_MESSAGE = { code: "auto", name: "Same as my message" };
+const LANGUAGE_OPTIONS = [
+  SAME_AS_MESSAGE,
+  ...Object.entries(languages.getNames("en"))
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+];
 
 // Firebase configuration with environment variables
 const firebaseConfig = {
@@ -77,13 +88,14 @@ export default function Home() {
   const [addingContextProgress, setAddingContextProgress] = useState(0); // Progress of adding context
   const messagesEndRef = useRef(null); // Reference to the end of the messages list for auto-scroll
   const [useOnlyMyContext, setUseOnlyMyContext] = useState(false); // Toggle only using context added by user
-  const [language, setLanguage] = useState({ code: "en", name: "English" }); // Language the chatbot will reply with
+  const [language, setLanguage] = useState(SAME_AS_MESSAGE); // Language the chatbot will reply with
   const [infoOpen, setInfoOpen] = useState(false); // Toggle info
   const [panelTab, setPanelTab] = useState("sources"); // Right panel: "sources" (matched) or "mine" (my context)
   const [myContexts, setMyContexts] = useState([]); // Notes and websites the user has added
   const [contextsError, setContextsError] = useState(""); // Why the list couldn't load, if it couldn't
   const [editing, setEditing] = useState(null); // { id, text } of the note being edited
   const [deleting, setDeleting] = useState(null); // The context waiting for delete confirmation
+  const [confirmClear, setConfirmClear] = useState(false); // Clear chat dialog open
 
   // Effect to monitor authentication state changes
   useEffect(() => {
@@ -251,6 +263,26 @@ export default function Home() {
     }
   };
 
+  // Deletes the user's whole chat history. The open chat updates by itself,
+  // since it listens to the same messages.
+  const handleClearChat = async () => {
+    setConfirmClear(false);
+    try {
+      const snapshot = await getDocs(query(collection(db, "messages"), where("userId", "==", user.uid)));
+      // Firestore takes at most 500 writes per batch
+      for (let i = 0; i < snapshot.docs.length; i += 450) {
+        const batch = writeBatch(db);
+        snapshot.docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+      setContextUsed([]);
+      setExpandedSources([]);
+    } catch (error) {
+      console.error("Error clearing chat:", error);
+      alert(`Failed to clear the chat: ${error.message}`);
+    }
+  };
+
   // Deletes a note or website and everything saved from it
   const handleDelete = async () => {
     const context = deleting;
@@ -304,7 +336,7 @@ export default function Home() {
         messages: [...messages, userMessage].map(({ role, content }) => ({ role, content })),
         query: message,
         useOnlyMyContext: useOnlyMyContext,
-        language: language ? language.name : "English",
+        language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the language I wrote in
       };
 
       const response = await fetch("/api/chat", {
@@ -356,12 +388,6 @@ export default function Home() {
       setIsLoading(false);
     }
   };
-
-  languages.registerLocale(require('@cospired/i18n-iso-languages/langs/en.json'));
-
-  const allLanguages = Object.entries(languages.getNames('en')).map(([code, name]) => ({
-    code, name,
-  }));
 
   return (
     <ThemeProvider theme={darkTheme}>
@@ -443,17 +469,19 @@ export default function Home() {
                 <Grid item xs={12} md={7} sx={{ p: 3, display: 'flex', flexDirection: 'column', height: 'calc(80vh - 64px)' }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                     <Autocomplete
-                      options={Object.entries(languages.getNames('en')).map(([code, name]) => ({ code, name }))}
+                      options={LANGUAGE_OPTIONS}
+                      disableClearable
+                      isOptionEqualToValue={(option, value) => option.code === value.code}
                       getOptionLabel={(option) => option.name}
                       value={language}
-                      onChange={(_, newValue) => setLanguage(newValue)}
+                      onChange={(_, newValue) => setLanguage(newValue || SAME_AS_MESSAGE)}
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          label="Select Language"
+                          label="Reply language"
                           variant="outlined"
                           sx={{
-                            width: 200,
+                            width: 220,
                             '& .MuiOutlinedInput-root': {
                               '& fieldset': {
                                 borderColor: 'rgba(179, 136, 255, 0.5)',
@@ -481,6 +509,19 @@ export default function Home() {
                       }
                       label="Only use my context"
                     />
+                    <Tooltip title="Delete this conversation">
+                      <span>
+                        <Button
+                          size="small"
+                          startIcon={<DeleteSweep />}
+                          onClick={() => setConfirmClear(true)}
+                          disabled={isLoading || messages.length <= 1}
+                          sx={{ color: '#b388ff', textTransform: 'none', alignSelf: 'center' }}
+                        >
+                          Clear chat
+                        </Button>
+                      </span>
+                    </Tooltip>
                   </Box>
                   <Box sx={{ flexGrow: 1, overflowY: 'auto', mb: 2, bgcolor: 'rgba(30, 30, 30, 0.6)', p: 2, borderRadius: 2 }}>
                     {messages.map((msg, index) => (
@@ -837,6 +878,21 @@ export default function Home() {
           </DialogActions>
         </Dialog>
 
+        {/* Confirm clearing the chat */}
+        <Dialog open={confirmClear} onClose={() => setConfirmClear(false)}>
+          <DialogTitle>Clear this chat?</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              All messages in this conversation will be deleted. Your notes and websites under
+              &quot;My context&quot; stay. This can&apos;t be undone.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setConfirmClear(false)} sx={{ color: '#b3b3b3' }}>Cancel</Button>
+            <Button onClick={handleClearChat} color="error" variant="contained">Clear chat</Button>
+          </DialogActions>
+        </Dialog>
+
         {/* Confirm a delete */}
         <Dialog open={Boolean(deleting)} onClose={() => setDeleting(null)}>
           <DialogTitle>Delete this {deleting?.kind === 'url' ? 'website' : 'note'}?</DialogTitle>
@@ -877,7 +933,7 @@ export default function Home() {
               1. Select your preferred language from the dropdown menu.<br />
               2. Type your message in the text field at the bottom and click the send button.<br />
               3. To add context, use the right panel. You can add text directly or provide a URL. Edit or delete it under &quot;My context&quot;.<br />
-              4. Check &quot;Only use my context&quot; if you want the chatbot to use only your provided context.<br />
+              4. Check &quot;Only use my context&quot; to answer only from your notes, without general knowledge.<br />
               5. See the sources used for each answer in the right panel.
             </Typography>
             <Button onClick={() => setInfoOpen(false)} sx={{ mt: 2, color: '#b388ff' }}>Close</Button>

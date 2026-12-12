@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// ConvoCraft: Firestore security rules.
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+//
+// The app stores chat history in one collection, "messages". Each message is
+// { userId, role, content, timestamp }. A signed-in user may only see and write
+// their own messages. Everything else is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /messages/{messageId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+      function ownsExisting() {
+        return signedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Load your own chat history (the app queries where userId == your uid).
+      allow read: if ownsExisting();
+
+      // Add a message: it must be yours, from "user" or "assistant", and of a sane size.
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'role', 'content', 'timestamp'])
+        && request.resource.data.role in ['user', 'assistant']
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 20000
+        && request.resource.data.timestamp is timestamp;
+
+      // The app streams the assistant's reply by updating its content. Only the
+      // content of your own message may change.
+      allow update: if ownsExisting()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content'])
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 20000;
+
+      // Clear chat deletes the user's own messages.
+      allow delete: if ownsExisting();
+    }
+
+    // Nothing else is readable or writable.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
