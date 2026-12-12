@@ -1,0 +1,20 @@
+import nextPlugin from "@next/eslint-plugin-next";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
+
+// Next.js's own rules and the React Hooks rules. (eslint-config-next also adds
+// the react, jsx-a11y and import plugins, which don't support ESLint 10 yet.)
+export default [
+  { ignores: [".next/**", "node_modules/**"] },
+  {
+    files: ["**/*.{js,jsx,mjs}"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: { ...globals.browser, ...globals.node },
+    },
+  },
+  nextPlugin.configs["core-web-vitals"],
+  reactHooks.configs.flat["recommended-latest"] ?? reactHooks.configs["recommended-latest"],
+];

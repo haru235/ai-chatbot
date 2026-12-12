@@ -24,7 +24,7 @@ import {
   getFirestore, collection, addDoc, query, where,
   orderBy, onSnapshot, updateDoc, doc, getDocs, writeBatch
 } from "firebase/firestore"; // Firebase Firestore functions
-import { Send, Add, Logout, Login, Info, Edit, DeleteOutline, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI icons
+import { Send, Add, Logout, Login, Info, Edit, DeleteOutlined, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI icons
 import languages from '@cospired/i18n-iso-languages' // Used to get languages
 import englishLanguageNames from '@cospired/i18n-iso-languages/langs/en.json';
 import ReactMarkdown from 'react-markdown'; // For formatting response from openai
@@ -416,9 +416,9 @@ export default function Home() {
           borderRadius: '15px',
         }}>
           <Grid container>
-            <Grid item xs={12} sx={{ p: 2, borderBottom: 1, borderColor: 'rgba(255, 255, 255, 0.1)' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box display="flex" flexDirection="row" alignItems="center">
+            <Grid size={12} sx={{ p: 2, borderBottom: 1, borderColor: 'rgba(255, 255, 255, 0.1)' }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
                   <Typography variant="h5" component="h1" sx={{ color: '#b388ff' }}>ConvoCraft</Typography>
                   <Tooltip title="How to use">
                     <IconButton onClick={() => setInfoOpen(true)} color="secondary">
@@ -442,7 +442,7 @@ export default function Home() {
               </Box>
             </Grid>
             {!user ? (
-              <Grid item xs={12} sx={{
+              <Grid size={12} sx={{
                 p: 3,
                 display: 'flex',
                 flexDirection: 'column',
@@ -472,7 +472,7 @@ export default function Home() {
               </Grid>
             ) : (
               <>
-                <Grid item xs={12} md={7} sx={{ p: 3, display: 'flex', flexDirection: 'column', height: 'calc(80vh - 64px)' }}>
+                <Grid size={{ xs: 12, md: 7 }} sx={{ p: 3, display: 'flex', flexDirection: 'column', height: 'calc(80vh - 64px)' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}>
                     <Autocomplete
                       size="small"
@@ -655,7 +655,7 @@ export default function Home() {
                     </Button>
                   </Box>
                 </Grid>
-                <Grid item xs={12} md={5} sx={{
+                <Grid size={{ xs: 12, md: 5 }} sx={{
                   bgcolor: 'rgba(30, 30, 30, 0.6)',
                   p: 3,
                   display: 'flex',
@@ -804,7 +804,7 @@ export default function Home() {
                             <Tooltip title="Delete">
                               <span>
                                 <IconButton size="small" disabled={isLoading} onClick={() => setDeleting(context)} aria-label="Delete">
-                                  <DeleteOutline fontSize="small" />
+                                  <DeleteOutlined fontSize="small" />
                                 </IconButton>
                               </span>
                             </Tooltip>

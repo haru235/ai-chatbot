@@ -11,16 +11,16 @@
   "dependencies": {
     "@cospired/i18n-iso-languages": "^4.2.0",
     "@emotion/cache": "^11.14.0",
-    "@emotion/react": "^11.13.0",
-    "@emotion/styled": "^11.13.0",
-    "@mui/icons-material": "^5.16.7",
-    "@mui/material": "^5.16.6",
-    "@mui/material-nextjs": "^5.18.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
     "@supabase/supabase-js": "^2.45.1",
     "axios": "^1.7.3",
     "firebase": "^13.5.0",
     "jose": "^6.3.1",
-    "next": "15.5.29",
+    "next": "16.5.1",
     "node-html-parser": "^9.0.20",
     "openai": "^7.74.0",
     "react": "^19.3.1",
@@ -28,8 +28,10 @@
     "react-markdown": "^10.1.0"
   },
   "devDependencies": {
-    "eslint": "^8",
-    "eslint-config-next": "15.5.29"
+    "@next/eslint-plugin-next": "16.5.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
   },
   "engines": {
     "node": "24.x"
