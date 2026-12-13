@@ -2,6 +2,7 @@
 
 // Import necessary modules and components
 import { isValidHttpUrl, describeSource, splitPieceLabel } from './utils'; // URL check and source labels
+import { LIMITS } from './limits'; // Daily and size limits
 import {
   Box, Button, TextField, Checkbox, CircularProgress,
   Typography, Paper, Grid, FormControlLabel, LinearProgress,
@@ -22,7 +23,7 @@ import {
 } from "firebase/auth"; // Firebase authentication functions
 import {
   getFirestore, collection, addDoc, query, where,
-  orderBy, onSnapshot, updateDoc, doc, getDocs, writeBatch
+  orderBy, onSnapshot, getDocs, writeBatch
 } from "firebase/firestore"; // Firebase Firestore functions
 import { Send, Add, Logout, Login, Info, Edit, DeleteOutlined, Refresh, Language, Notes, DeleteSweep } from '@mui/icons-material'; // MUI icons
 import languages from '@cospired/i18n-iso-languages' // Used to get languages
@@ -96,6 +97,8 @@ export default function Home() {
   const [editing, setEditing] = useState(null); // { id, text } of the note being edited
   const [deleting, setDeleting] = useState(null); // The context waiting for delete confirmation
   const [confirmClear, setConfirmClear] = useState(false); // Clear chat dialog open
+  const [streamingReply, setStreamingReply] = useState(null); // The reply as it streams in, before it's saved
+  const [chatError, setChatError] = useState(""); // Why the last message got no (full) reply
 
   // Effect to auto-scroll to the latest message
   useEffect(() => {
@@ -104,7 +107,7 @@ export default function Home() {
         messagesEndRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 0);
     }
-  }, [messages]);
+  }, [messages, streamingReply, chatError]);
 
   // Function to load messages from Firestore
   const loadMessages = useCallback((userId) => {
@@ -200,7 +203,8 @@ export default function Home() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Something went wrong (error ${response.status}).`);
       }
 
       const reader = response.body.getReader();
@@ -314,36 +318,32 @@ export default function Home() {
     }
   };
 
-  // Function to handle sending a message
+  // Sends a message and streams the reply. The reply shows as it arrives and
+  // is saved to the history once, when it's complete, instead of on every
+  // chunk. If something fails, the reason shows under the chat; nothing empty
+  // is saved, and a partial reply is kept.
   const handleSendMessage = async () => {
-    if (!user || !message.trim()) return;
+    const text = message.trim();
+    if (!user || !text || isLoading) return;
+    if (text.length > LIMITS.messageChars) {
+      setChatError(`Messages can be up to ${LIMITS.messageChars} characters.`);
+      return;
+    }
 
     setIsLoading(true);
+    setChatError("");
+    let reply = "";
 
     try {
       const userMessage = {
         userId: user.uid,
-        content: message,
+        content: text,
         role: "user",
         timestamp: new Date(),
       };
-
       await addDoc(collection(db, "messages"), userMessage);
       setMessage("");
-
-      const assistantMessageRef = await addDoc(collection(db, "messages"), {
-        userId: user.uid,
-        content: "",
-        role: "assistant",
-        timestamp: new Date(),
-      });
-
-      const requestPayload = {
-        messages: [...messages, userMessage].map(({ role, content }) => ({ role, content })),
-        query: message,
-        useOnlyMyContext: useOnlyMyContext,
-        language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the language I wrote in
-      };
+      setStreamingReply("");
 
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -351,46 +351,81 @@ export default function Home() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${await user.getIdToken()}`,
         },
-        body: JSON.stringify(requestPayload),
+        body: JSON.stringify({
+          messages: [...messages, userMessage].map(({ role, content }) => ({ role, content })),
+          query: text,
+          useOnlyMyContext: useOnlyMyContext,
+          language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the language I wrote in
+        }),
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Something went wrong (error ${response.status}).`);
       }
+
+      // The server sends one JSON object per line. A line can arrive split
+      // across chunks, so unfinished text waits for the next chunk.
+      let serverError = null;
+      const handleLine = (line) => {
+        let data;
+        try {
+          data = JSON.parse(line);
+        } catch {
+          console.error("Unreadable line from the server:", line);
+          return;
+        }
+        if (data.type === "context") {
+          setContextUsed(data.documents);
+          setExpandedSources([]);
+          setPanelTab("sources");
+        } else if (data.type === "content") {
+          reply += data.content;
+          setStreamingReply(reply);
+        } else if (data.error) {
+          serverError = data.error;
+        }
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let assistantResponse = "";
-
+      let buffer = "";
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
-        const chunk = decoder.decode(value);
-        const messages = chunk.split('\n').filter(Boolean);
-
-        for (const message of messages) {
-          try {
-            const data = JSON.parse(message);
-            if (data.type === 'context') {
-              setContextUsed(data.documents)
-              setExpandedSources([])
-              setPanelTab("sources")
-            } else if (data.type === 'content') {
-              assistantResponse += data.content;
-              await updateDoc(doc(db, "messages", assistantMessageRef.id), {
-                content: assistantResponse,
-              });
-            }
-          } catch (error) {
-            console.error("Error parsing message:", error);
-          }
-        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        lines.filter((line) => line.trim()).forEach(handleLine);
       }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
+
+      if (serverError) throw new Error(serverError);
+      if (!reply) throw new Error("No reply came back. Please try again.");
     } catch (error) {
       console.error("Error sending message:", error);
-      alert(`Failed to send message: ${error.message}`);
+      setChatError(error.message);
     } finally {
+      if (reply) {
+        // Hand the reply over to the saved history. Firestore shows the new
+        // message right away, so the streaming copy can go at the same time.
+        const saving = addDoc(collection(db, "messages"), {
+          userId: user.uid,
+          content: reply.slice(0, 20000), // the database rules' size limit
+          role: "assistant",
+          timestamp: new Date(),
+        });
+        setStreamingReply(null);
+        try {
+          await saving;
+        } catch (error) {
+          console.error("Error saving the reply:", error);
+          setChatError("The reply couldn't be saved to your history.");
+        }
+      } else {
+        setStreamingReply(null);
+      }
       setIsLoading(false);
     }
   };
@@ -532,7 +567,7 @@ export default function Home() {
                     </Tooltip>
                   </Box>
                   <Box sx={{ flexGrow: 1, overflowY: 'auto', mb: 2, bgcolor: 'rgba(30, 30, 30, 0.6)', p: 2, borderRadius: 2 }}>
-                    {messages.map((msg, index) => (
+                    {[...messages, ...(streamingReply !== null ? [{ role: "assistant", content: streamingReply || "…" }] : [])].map((msg, index) => (
                       <Box
                         key={index}
                         sx={{
@@ -616,11 +651,17 @@ export default function Home() {
                     ))}
                     <div ref={messagesEndRef} />
                   </Box>
+                  {chatError && (
+                    <Typography role="alert" variant="body2" sx={{ color: '#ff8a80', mt: -1, mb: 1 }}>
+                      {chatError}
+                    </Typography>
+                  )}
                   <Box sx={{ display: 'flex' }}>
                     <TextField
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Type your message..."
+                      slotProps={{ htmlInput: { maxLength: LIMITS.messageChars } }}
                       fullWidth
                       variant="outlined"
                       disabled={isLoading}
@@ -943,7 +984,8 @@ export default function Home() {
               2. Type your message in the text field at the bottom and click the send button.<br />
               3. To add context, use the right panel. You can add text directly or provide a URL. Edit or delete it under &quot;My context&quot;.<br />
               4. Check &quot;Only use my context&quot; to answer only from your notes, without general knowledge.<br />
-              5. See the sources used for each answer in the right panel.
+              5. See the sources used for each answer in the right panel.<br />
+              Each account can send {LIMITS.messagesPerDay} messages and add or edit {LIMITS.additionsPerDay} notes or websites a day.
             </Typography>
             <Button onClick={() => setInfoOpen(false)} sx={{ mt: 2, color: '#b388ff' }}>Close</Button>
           </Box>

@@ -11,6 +11,7 @@ This project is a real-time chat application built with Next.js, React, Firebase
 - Matched sources shown beside each answer
 - Replies in the language you write in, or one you pick
 - Chat history in Firestore, with Clear chat
+- Daily limits per account, so a public demo can't run up the OpenAI bill
 - Streaming responses, and a responsive UI built with Material UI
 
 ## Prerequisites
@@ -88,6 +89,7 @@ Before you begin, ensure you have met the following requirements:
      $$;
      ```
    - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
+   - Then run [`supabase/usage-limits.sql`](supabase/usage-limits.sql). It keeps the daily usage counts behind the limits in [`app/limits.js`](app/limits.js); chat and adding context stop working until it exists.
 
 5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:

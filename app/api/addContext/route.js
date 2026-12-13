@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import axios from 'axios';
 import { processHTML } from "@/app/api/htmlToText";
+import { fetchWebPage } from "@/app/api/safeFetch";
 import { splitIntoPieces, documentsFromNote } from "@/app/api/chunking";
 import { isValidHttpUrl } from "@/app/utils";
 import { getSignedInUser } from "@/app/api/auth";
 import { supabase } from "@/app/api/clients";
 import { getEmbedding } from "@/app/api/embedding";
+import { takeQuota } from "@/app/api/usage";
+import { LIMITS } from "@/app/limits";
 
 
 // Handle POST requests. Adds a note or a website as a new context, or, with
@@ -23,15 +25,25 @@ export async function POST(req) {
 
     const stream = new ReadableStream({
         async start(controller) {
+            let created = null; // a context this request made, removed again if saving fails
             try {
                 const { text, isUrl, contextId } = await req.json();
                 // Who is adding comes from the verified token, not the request body
                 const userId = user.uid;
 
+                // Check sizes and the daily limit before any OpenAI cost
+                if (typeof text === 'string' && !isUrl && text.length > LIMITS.noteChars) {
+                    throw new Error(`Notes can be up to ${LIMITS.noteChars.toLocaleString("en-US")} characters. Try splitting it into smaller notes.`);
+                }
+                if (!(await takeQuota(userId, "addition", LIMITS.additionsPerDay))) {
+                    throw new Error(`You've reached today's limit of ${LIMITS.additionsPerDay} additions and edits. It resets at midnight UTC.`);
+                }
+
                 // Find or create the context this request saves into
                 const context = contextId
                     ? await getOwnContext(contextId, userId)
                     : await newContext({ text, isUrl, userId });
+                if (context.created) created = context;
 
                 // A website is always re-read from its address; a note uses the new text
                 const input = context.kind === 'url' ? context.source : (text || '').trim();
@@ -44,6 +56,9 @@ export async function POST(req) {
                     : generateDocumentsFromText(input, user.name);
                 for await (const document of generate) documents.push(document);
                 if (documents.length === 0) throw new Error("No readable text was found.");
+                if (documents.length > LIMITS.piecesPerContext) {
+                    throw new Error(`That's too long to add: it would make ${documents.length} pieces, and the limit is ${LIMITS.piecesPerContext}. Try a shorter note or a more specific page.`);
+                }
 
                 // Replace the context's old pieces with the new ones
                 await clearContextDocuments(context.id);
@@ -54,11 +69,17 @@ export async function POST(req) {
                     done++;
                     send(controller, { percentage: Math.round(done / documents.length * 100) });
                 }
+                created = null; // saved: keep it
                 console.log(`Saved ${done} pieces for context ${context.id}`);
                 send(controller, { percentage: 100, done: true, contextId: context.id });
             } catch (error) {
                 // Handle errors by sending an error message
                 console.error("Error in POST request:", error);
+                // A context made by this request but never filled would show up empty
+                if (created) {
+                    const { error: cleanupError } = await supabase.from("contexts").delete().eq("id", created.id);
+                    if (cleanupError) console.error("Couldn't remove the unfinished context:", cleanupError);
+                }
                 send(controller, { error: error.message });
             } finally {
                 // Close the stream
@@ -117,7 +138,7 @@ async function newContext({ text, isUrl, userId }) {
         .select("id, kind, source")
         .single();
     if (error) throw error;
-    return data;
+    return { ...data, created: true };
 }
 
 // Saves the latest text of a note, and marks the context as updated.
@@ -163,31 +184,9 @@ async function insertDocument(content, embedding, metadata, contextId) {
 }
 
 
-// Fetch HTML content from a URL, retrying if necessary
-async function fetchWebContent(url, maxRetries = 3, retryDelay = 1000) {
-    let attempt = 0;
-
-    while (attempt < maxRetries) {
-        try {
-            const response = await axios.get(url);
-            return response.data;
-        } catch (error) {
-            attempt++;
-            console.error(`Error fetching ${url} (attempt ${attempt}):`, error.message);
-
-            if (attempt >= maxRetries) {
-                throw new Error(`Failed to fetch ${url} after ${maxRetries} attempts: ${error.message}`);
-            }
-
-            // Wait before retrying
-            await new Promise(resolve => setTimeout(resolve, retryDelay));
-        }
-    }
-}
-
 // Generate documents from a URL by splitting and organizing content
 export async function* generateDocumentsFromUrl(url) {
-    const html = await fetchWebContent(url);
+    const html = await fetchWebPage(url); // size, time and private-address limits: see safeFetch.js
     const processedContent = processHTML(html);
 
     let currentDocument = '';

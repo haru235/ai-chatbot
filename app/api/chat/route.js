@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSignedInUser } from "@/app/api/auth";
 import { openai, supabase } from "@/app/api/clients";
 import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
+import { takeQuota } from "@/app/api/usage";
+import { LIMITS } from "@/app/limits";
 
 
 // POST request handler function
@@ -12,6 +14,31 @@ export async function POST(req) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
 
+  // Check the request and the daily limit before any OpenAI cost
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "That request couldn't be read." }, { status: 400 });
+  }
+  const { messages, query, useOnlyMyContext, language: requestedLanguage } = body;
+  if (typeof query !== "string" || !query.trim()) {
+    return NextResponse.json({ error: "Please type a message." }, { status: 400 });
+  }
+  if (query.length > LIMITS.messageChars) {
+    return NextResponse.json({ error: `Messages can be up to ${LIMITS.messageChars} characters.` }, { status: 400 });
+  }
+  try {
+    if (!(await takeQuota(user.uid, "message", LIMITS.messagesPerDay))) {
+      return NextResponse.json(
+        { error: `You've reached today's limit of ${LIMITS.messagesPerDay} messages. It resets at midnight UTC.` },
+        { status: 429 }
+      );
+    }
+  } catch (error) {
+    return NextResponse.json({ error: error.message }, { status: 503 });
+  }
+
   // Encoder to encode response data
   const encoder = new TextEncoder();
 
@@ -19,8 +46,6 @@ export async function POST(req) {
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        // Parse JSON body of the request to extract messages and query
-        const { messages, query, useOnlyMyContext, language: requestedLanguage } = await req.json();
         const userId = user.uid; // from the verified token, not the request body
         // A language name like "Japanese", or none for "same as my message".
         // It goes into the instructions, so only a plain name is accepted.
@@ -71,8 +96,10 @@ export async function POST(req) {
 
         // Only plain user/assistant text from the client; a "system" message from
         // the request body would otherwise sit beside the app's own rules.
-        const history = (messages || [])
+        // Each earlier message is capped too, so history can't be used to send huge prompts.
+        const history = (Array.isArray(messages) ? messages : [])
           .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+          .map((m) => ({ role: m.role, content: m.content.slice(0, LIMITS.messageChars * 2) }))
           .filter((m) => m.content !== "Ask me anything!")
           .slice(-20); // recent turns only, so long chats don't grow the cost of every answer
         const question = history.pop();
@@ -98,9 +125,12 @@ export async function POST(req) {
           }
         }
       } catch (error) {
-        // Handle errors in the POST request and log them
+        // Log the details; tell the user in plain words
         console.error('Error in POST request:', error);
-        controller.enqueue(encoder.encode(JSON.stringify({ error: error.message }) + '\n'));
+        const message = error?.status === 429 || error?.code === "insufficient_quota"
+          ? "The assistant is busy or out of credit right now. Please try again later."
+          : "The assistant couldn't answer right now. Please try again.";
+        controller.enqueue(encoder.encode(JSON.stringify({ type: 'error', error: message }) + '\n'));
       } finally {
         // Close the stream once the process is complete
         controller.close();
