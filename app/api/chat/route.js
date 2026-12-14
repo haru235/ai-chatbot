@@ -145,7 +145,7 @@ async function findNotes(userId, history, question) {
     // Search with a standalone version of the question, so follow-ups find the right notes
     query_embedding: await getEmbedding(await buildSearchQuery(history, question)),
     match_threshold: MATCH_THRESHOLD,
-    match_count: 5,
+    match_count: 8, // enough to cover a question that spans several sections
     user_id: userId,
   });
   if (error) throw new Error(`Searching notes failed: ${error.message}`);

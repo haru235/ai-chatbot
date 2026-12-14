@@ -6,8 +6,8 @@
 // Each piece is labelled with where it came from ("Note title > Section"), so
 // a piece like "black teas at 205 degrees..." still says what it's about.
 
-export const MAX_PIECE = 500; // characters per piece, before its label
-const OVERLAP = 120; // up to this much of the previous piece's end is repeated, in whole sentences
+export const MAX_PIECE = 800; // characters per piece, before its label: enough for a whole job, FAQ answer or short section
+const OVERLAP = 150; // up to this much of the previous piece's end is repeated, in whole sentences
 
 // A sentence ends at . ! ? (plus closing quotes or brackets) followed by
 // whitespace and not a lowercase word ("7:00 a.m. to" goes on), or right after
