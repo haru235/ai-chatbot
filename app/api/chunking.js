@@ -112,3 +112,33 @@ export function* documentsFromNote(text, source) {
     }
   }
 }
+
+// The searchable pieces of a web page, from processHTML's output, each
+// labelled "Page title > Heading > Subheading => text".
+export function* documentsFromPage(blocks, url) {
+  let headings = [];
+  let section = "";
+  const flush = function* () {
+    if (section.trim()) {
+      for (const piece of splitIntoPieces(section.trim())) {
+        yield { content: `${headings.join(" > ")} => ${piece}`, metadata: { source: url } };
+      }
+    }
+    section = "";
+  };
+
+  for (const { tag, text } of blocks) {
+    if (tag === "title") {
+      headings = [text];
+    } else if (/^h[1-6]$/.test(tag)) {
+      // A short leftover like "2024 — Now" usually belongs to the heading that
+      // follows, so it's carried into the next section instead.
+      if (section.trim().length >= 40) yield* flush();
+      headings = headings.slice(0, Number(tag[1])).concat(text);
+    } else {
+      // One piece per line, so labels and values from separate blocks don't run together
+      section += `\n${text}`;
+    }
+  }
+  yield* flush();
+}

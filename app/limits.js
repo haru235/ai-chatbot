@@ -6,6 +6,7 @@ export const LIMITS = {
   additionsPerDay: 20, // notes or websites added, edited or refreshed per day
   messageChars: 4000, // longest chat message
   noteChars: 20000, // longest note
+  replyChars: 20000, // longest saved reply (the Firestore rules allow 20,000)
   piecesPerContext: 200, // most searchable pieces one note or website can make
   botNameChars: 40, // bot settings: name
   botGreetingChars: 300, // first message visitors see

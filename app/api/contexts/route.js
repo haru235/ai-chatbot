@@ -19,7 +19,7 @@ export async function GET(req) {
 
   if (error) {
     console.error("Error listing contexts:", error);
-    return NextResponse.json({ error: "Couldn't load your context." }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't load your knowledge." }, { status: 500 });
   }
 
   const contexts = data.map(({ documents, ...context }) => ({
@@ -47,7 +47,7 @@ export async function DELETE(req) {
 
   if (error) {
     console.error("Error deleting context:", error);
-    return NextResponse.json({ error: "Couldn't delete it." }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't delete it. Please try again." }, { status: 500 });
   }
   if (!data.length) return NextResponse.json({ error: "Not found." }, { status: 404 });
   return NextResponse.json({ ok: true });

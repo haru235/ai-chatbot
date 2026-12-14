@@ -3,6 +3,7 @@ import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import { UserError } from "@/app/api/errors";
 
 // Fetches a web page that a user asked to add, with limits so an address can't
 // tie up the server or reach private networks:
@@ -37,7 +38,7 @@ export function isPublicAddress(address) {
 }
 
 const privateAddressError = () =>
-  Object.assign(new Error("That address is on a private network, so it can't be added."), { code: "EPRIVATE" });
+  Object.assign(new UserError("That address is on a private network, so it can't be added."), { code: "EPRIVATE" });
 
 // Resolves a host name like the system does, but refuses private addresses.
 // The connection uses exactly the address checked here, so a name can't
@@ -62,7 +63,7 @@ const httpsAgent = new https.Agent({ lookup: safeLookup });
 // address (those connect without a lookup, so safeLookup never sees them).
 function checkAddress(protocol, hostname) {
   if (protocol !== "http:" && protocol !== "https:") {
-    throw new Error("Only http:// and https:// addresses can be added.");
+    throw new UserError("Only http:// and https:// addresses can be added.");
   }
   const host = String(hostname || "").replace(/^\[|\]$/g, "");
   if (net.isIP(host) && !isPublicAddress(host)) throw privateAddressError();
@@ -91,12 +92,12 @@ export async function fetchWebPage(url) {
       },
     });
   } catch (error) {
-    throw new Error(describeFetchError(error));
+    throw new UserError(describeFetchError(error));
   }
 
   const type = String(response.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
   if (type !== "text/html" && type !== "application/xhtml+xml") {
-    throw new Error(`That address isn't a web page${type ? ` (it's ${type})` : ""}.`);
+    throw new UserError(`That address isn't a web page${type ? ` (it's ${type})` : ""}.`);
   }
   return response.data;
 }

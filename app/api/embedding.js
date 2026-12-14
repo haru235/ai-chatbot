@@ -17,3 +17,11 @@ export async function getEmbedding(text) {
   if (!embedding) throw new Error("Invalid embedding response");
   return embedding;
 }
+
+// Embedding vectors for several pieces of text in one request, in order.
+export async function getEmbeddings(texts) {
+  const response = await openai.embeddings.create({ model: EMBEDDING_MODEL, input: texts });
+  const embeddings = response.data?.sort((a, b) => a.index - b.index).map((item) => item.embedding);
+  if (embeddings?.length !== texts.length) throw new Error("Invalid embedding response");
+  return embeddings;
+}

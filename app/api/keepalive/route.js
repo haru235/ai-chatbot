@@ -20,7 +20,7 @@ export async function GET(req) {
 
   if (error) {
     console.error("Keep-alive query failed:", error);
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
   return NextResponse.json({ ok: true, at: new Date().toISOString() });
 }

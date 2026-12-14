@@ -1,4 +1,5 @@
 import { supabase } from "@/app/api/clients";
+import { UserError } from "@/app/api/errors";
 
 // Counts one use of `kind` ("message" or "addition") for the user today, unless
 // they've already reached `limit`. Returns true if the use is allowed.
@@ -12,7 +13,7 @@ export async function takeQuota(userId, kind, limit) {
   });
   if (error) {
     console.error("Usage check failed:", error);
-    throw new Error("Couldn't check your daily limit. Please try again.");
+    throw new UserError("Couldn't check your daily limit. Please try again.");
   }
   return data === true;
 }
