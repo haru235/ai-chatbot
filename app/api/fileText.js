@@ -1,8 +1,8 @@
 import mammoth from "mammoth";
-import { extractText } from "unpdf";
 import { documentsFromNote, documentsFromPage } from "@/app/api/chunking";
 import { UserError } from "@/app/api/errors";
 import { processHTML } from "@/app/api/htmlToText";
+import { pdfBlocks } from "@/app/api/pdfText";
 import { LIMITS } from "@/app/limits";
 
 // The kinds of file that can be uploaded, by extension. Old .doc files use a
@@ -16,9 +16,9 @@ export const FILE_TYPES = {
 
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// The searchable pieces of an uploaded file. Word documents keep their
-// headings, so they're split into sections like a web page; PDFs and text
-// files are split like a typed note, with the file name as the title.
+// The searchable pieces of an uploaded file. Word documents and PDFs keep
+// their headings, so they're split into sections like a web page; text and
+// Markdown files are split like a typed note, with the file name as the title.
 export async function piecesFromFile(file) {
   const name = String(file.name || "file").slice(0, 200);
   const extension = name.split(".").pop().toLowerCase();
@@ -38,29 +38,26 @@ export async function piecesFromFile(file) {
   let pieces;
   let length;
 
-  if (extension === "docx") {
-    let html;
+  if (extension === "docx" || extension === "pdf") {
+    let blocks;
     try {
-      ({ value: html } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) }));
-    } catch (error) {
-      console.error("Reading a Word file failed:", error);
-      throw new UserError("That Word file couldn't be read. Is it a .docx file that opens in Word?");
-    }
-    const blocks = [...processHTML(`<title>${escapeHtml(title)}</title><body>${html}</body>`)];
-    length = blocks.reduce((n, block) => n + block.text.length, 0);
-    pieces = [...documentsFromPage(blocks, name)];
-  } else {
-    let text;
-    if (extension === "pdf") {
-      try {
-        ({ text } = await extractText(bytes, { mergePages: true }));
-      } catch (error) {
-        console.error("Reading a PDF failed:", error);
-        throw new UserError("That PDF couldn't be read. It may be damaged or password-protected.");
+      if (extension === "pdf") {
+        blocks = await pdfBlocks(bytes, title);
+      } else {
+        const { value: html } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
+        blocks = [...processHTML(`<title>${escapeHtml(title)}</title><body>${html}</body>`)];
       }
-    } else {
-      text = new TextDecoder().decode(bytes);
+    } catch (error) {
+      console.error(`Reading a .${extension} file failed:`, error);
+      throw new UserError(extension === "pdf"
+        ? "That PDF couldn't be read. It may be damaged or password-protected."
+        : "That Word file couldn't be read. Is it a .docx file that opens in Word?");
     }
+    // The title block is the file name, not the file's text
+    length = blocks.slice(1).reduce((n, block) => n + block.text.length, 0);
+    pieces = length ? [...documentsFromPage(blocks, name)] : [];
+  } else {
+    let text = new TextDecoder().decode(bytes);
     text = text.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
     // Markdown headings ("## Hours") become plain lines, which are read as headings
     if (extension === "md") text = text.replace(/^#{1,6}[ \t]+/gm, "");
