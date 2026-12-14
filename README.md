@@ -6,14 +6,17 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 
 - Google Sign-In with Firebase; the API routes only accept verified sign-ins
 - Set up the bot: its name, greeting, who it is ("You are customer support for…") and what to do when it doesn't know
-- "Try a sample" sets up a coffee shop's support bot in one click
+- A built-in sample (a coffee shop's support bot) to try in one click, without changing your own bot
+- A short get-started checklist for new accounts
 - A preview of a website with the chat in a floating bubble, full screen on phones
+- A Stop button for long replies, a typing indicator, Copy on each reply, and scrolling that doesn't pull you down while you read
 - Teach it with notes, web pages and files (PDF, Word .docx, text, Markdown), then see, edit, refresh or delete them under "Knowledge"
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
 - "Last answer" shows what it found for each question
 - Replies in the language you write in, or one you pick
 - Chat history in Firestore, with Clear chat
+- Delete your account and everything saved for it from the account menu
 - Daily limits per account, so a public demo can't run up the OpenAI bill
 - Streaming responses, and a responsive UI built with Material UI
 

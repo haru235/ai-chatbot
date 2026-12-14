@@ -71,12 +71,13 @@ export async function POST(req) {
           // A late reminder holds the chosen language better than the system prompt alone
           ...(language ? [{ role: "user", content: `Respond in ${language}` }] : []),
         ],
-      });
+      }, { signal: req.signal }); // stops generating (and billing) when the visitor presses Stop
       for await (const chunk of completion) {
         const content = chunk.choices[0]?.delta?.content;
         if (content) send({ type: "content", content });
       }
     } catch (error) {
+      if (req.signal.aborted) return; // stopped by the visitor: nobody is listening
       console.error("Error answering a chat message:", error);
       const outOfCredit = error?.status === 429 || error?.code === "insufficient_quota";
       send({

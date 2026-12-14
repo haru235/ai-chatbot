@@ -28,11 +28,11 @@ export async function authedFetch(url, options = {}) {
 
 // Posts to an API route (JSON, or a FormData upload) and reads its streamed
 // reply line by line (see readJsonLines). Throws with the server's message if
-// it refuses.
-export async function postStream(url, body, onLine) {
+// it refuses. An AbortSignal in options stops it (it then throws an AbortError).
+export async function postStream(url, body, onLine, { signal } = {}) {
   const response = await authedFetch(url, body instanceof FormData
-    ? { method: "POST", body }
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    ? { method: "POST", body, signal }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || `Something went wrong (error ${response.status}).`);

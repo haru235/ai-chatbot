@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Box, Button, Chip, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup,
-  Tooltip, Typography, useMediaQuery,
+  Alert, Box, Button, Divider, Grid, IconButton, ListItemIcon, Menu, MenuItem, Paper, Tab, Tabs, ThemeProvider, ToggleButton,
+  ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from "@mui/material";
-import { Info, Login, Logout } from "@mui/icons-material";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import { ArrowDropDown, DeleteForeverOutlined, Info, Login, Logout } from "@mui/icons-material";
 import {
-  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch,
+  GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
+} from "firebase/auth";
+import {
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where,
+  writeBatch,
 } from "firebase/firestore";
 import { auth, authedFetch, db, postStream } from "./firebase";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
@@ -19,6 +22,7 @@ import BotSettings from "./components/BotSettings";
 import ChatWindow from "./components/ChatWindow";
 import ConfirmDialog from "./components/ConfirmDialog";
 import EditNoteDialog from "./components/EditNoteDialog";
+import GettingStarted from "./components/GettingStarted";
 import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
 import SitePreview from "./components/SitePreview";
@@ -29,6 +33,9 @@ const panelHeight = { md: "calc(100vh - 140px)" };
 export default function Home() {
   const [user, setUser] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [accountMenu, setAccountMenu] = useState(null); // the element the account menu opens from
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [accountStatus, setAccountStatus] = useState(null); // { text, error } while or after deleting the account
   const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge" or "sources"
   const isPhone = useMediaQuery(darkTheme.breakpoints.down("sm"));
 
@@ -37,6 +44,12 @@ export default function Home() {
   const [botForm, setBotForm] = useState(DEFAULT_BOT);
   const [botSaving, setBotSaving] = useState(false);
   const [botNotice, setBotNotice] = useState(null); // { text, error }
+  const [hasSavedBot, setHasSavedBot] = useState(false);
+
+  // The get-started list shows once the account's data has loaded, until
+  // every step is done or the owner hides it (remembered in this browser).
+  const [loaded, setLoaded] = useState({ bot: false, contexts: false, messages: false });
+  const [checklistHidden, setChecklistHidden] = useState(true);
 
   // Knowledge: the notes and web pages the user has added
   const [contexts, setContexts] = useState([]);
@@ -59,6 +72,7 @@ export default function Home() {
   const [sources, setSources] = useState([]); // what the last answer was based on
   const [language, setLanguage] = useState(SAME_AS_MESSAGE);
   const [confirmClear, setConfirmClear] = useState(false);
+  const replyControl = useRef(null); // stops the reply that's coming in
 
   const isSample = previewMode === "sample";
   const activeBot = isSample ? SAMPLE_BOT : savedBot;
@@ -74,6 +88,8 @@ export default function Home() {
     } catch (error) {
       console.error("Error loading knowledge:", error);
       setContextsError(error.message);
+    } finally {
+      setLoaded((parts) => (parts.contexts ? parts : { ...parts, contexts: true }));
     }
   }, []);
 
@@ -95,22 +111,28 @@ export default function Home() {
       setBotForm(DEFAULT_BOT);
       setMessages([]);
       setContexts([]);
+      setHasSavedBot(false);
+      setLoaded({ bot: false, contexts: false, messages: false });
       if (!signedIn) return;
+      setChecklistHidden(localStorage.getItem(`checklist-hidden:${signedIn.uid}`) === "1");
 
       const history = query(collection(db, "messages"), where("userId", "==", signedIn.uid), orderBy("timestamp", "asc"));
       stopMessages = onSnapshot(history, (snapshot) => {
         setMessages(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setLoaded((parts) => (parts.messages ? parts : { ...parts, messages: true }));
       });
       getDoc(doc(db, "bots", signedIn.uid))
         .then((snapshot) => {
           const bot = snapshot.exists() ? cleanBot(snapshot.data()) : DEFAULT_BOT;
           setSavedBot(bot);
           setBotForm(bot);
+          setHasSavedBot(snapshot.exists());
         })
         .catch((error) => {
           console.error("Error loading the bot setup:", error);
           setBotNotice({ text: "Couldn't load your bot setup, so the defaults are shown.", error: true });
-        });
+        })
+        .finally(() => setLoaded((parts) => ({ ...parts, bot: true })));
       loadContexts();
     });
     return () => {
@@ -130,6 +152,7 @@ export default function Home() {
       await setDoc(doc(db, "bots", user.uid), { ...bot, updatedAt: serverTimestamp() });
       setSavedBot(bot);
       setBotForm(bot);
+      setHasSavedBot(true);
       setBotNotice({ text: "Saved. The chat uses this setup now." });
     } catch (error) {
       console.error("Error saving the bot setup:", error);
@@ -206,7 +229,8 @@ export default function Home() {
   // Sends a message and streams the reply. The reply shows as it arrives and
   // is saved to the history once, when it's complete. If something fails, the
   // reason shows in the chat; nothing empty is saved, and a partial reply is
-  // kept. The sample's chat is never saved to the account.
+  // kept, as it is when the visitor presses Stop. The sample's chat is never
+  // saved to the account.
   const handleSend = async () => {
     const text = draft.trim();
     if (!user || !text || chatBusy) return;
@@ -219,6 +243,8 @@ export default function Home() {
 
     setChatBusy(true);
     setChatError("");
+    const control = new AbortController();
+    replyControl.current = control;
     let reply = "";
     try {
       const userMessage = { userId: user.uid, role: "user", content: text, timestamp: new Date() };
@@ -242,13 +268,18 @@ export default function Home() {
         } else if (data.error) {
           serverError = data.error;
         }
-      });
+      }, { signal: control.signal });
       if (serverError) throw new Error(serverError);
       if (!reply) throw new Error("No reply came back. Please try again.");
     } catch (error) {
-      console.error("Error sending message:", error);
-      setChatError(error.message);
+      if (control.signal.aborted) {
+        if (!reply) setChatError("Stopped.");
+      } else {
+        console.error("Error sending message:", error);
+        setChatError(error.message);
+      }
     } finally {
+      replyControl.current = null;
       if (reply && sample) {
         setSampleMessages((list) => [...list, { role: "assistant", content: reply }]);
       } else if (reply) {
@@ -269,6 +300,17 @@ export default function Home() {
     }
   };
 
+  // Deletes all of a user's saved chat messages
+  const deleteChatHistory = async (userId) => {
+    const snapshot = await getDocs(query(collection(db, "messages"), where("userId", "==", userId)));
+    // Firestore takes at most 500 writes per batch
+    for (let i = 0; i < snapshot.docs.length; i += 450) {
+      const batch = writeBatch(db);
+      snapshot.docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  };
+
   // Deletes the user's chat history; the sample's chat just starts over
   const handleClearChat = async () => {
     setConfirmClear(false);
@@ -276,17 +318,63 @@ export default function Home() {
     setSources([]);
     if (isSample) return setSampleMessages([]);
     try {
-      const snapshot = await getDocs(query(collection(db, "messages"), where("userId", "==", user.uid)));
-      // Firestore takes at most 500 writes per batch
-      for (let i = 0; i < snapshot.docs.length; i += 450) {
-        const batch = writeBatch(db);
-        snapshot.docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
-        await batch.commit();
-      }
+      await deleteChatHistory(user.uid);
     } catch (error) {
       console.error("Error clearing chat:", error);
       setChatError("Couldn't clear the chat. Please try again.");
     }
+  };
+
+  // Deletes the account and everything saved for it. Google asks the user to
+  // confirm it's them first (Firebase requires a recent sign-in to delete an
+  // account), so nothing is deleted unless that succeeds. Then the server
+  // deletes the knowledge, the page deletes the chat and bot setup, and last
+  // the sign-in itself, which signs the user out.
+  const handleDeleteAccount = async () => {
+    setConfirmDeleteAccount(false);
+    const current = auth.currentUser;
+    try {
+      await reauthenticateWithPopup(current, new GoogleAuthProvider());
+    } catch (error) {
+      console.error("Confirming the sign-in failed:", error);
+      setAccountStatus({ text: "Your account wasn't deleted, because the Google sign-in wasn't confirmed.", error: true });
+      return;
+    }
+    setAccountStatus({ text: "Deleting your account…" });
+    try {
+      const response = await authedFetch("/api/account", { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Something went wrong (error ${response.status}).`);
+      }
+      await deleteChatHistory(current.uid);
+      await deleteDoc(doc(db, "bots", current.uid));
+      localStorage.removeItem(`checklist-hidden:${current.uid}`);
+      await deleteUser(current);
+      setAccountStatus({ text: "Your account and everything in it were deleted." });
+    } catch (error) {
+      console.error("Error deleting the account:", error);
+      setAccountStatus({ text: `The account couldn't be fully deleted: ${error.message} Please try again.`, error: true });
+    }
+  };
+
+  const checklist = [
+    { label: "Name your bot and say who it is", done: hasSavedBot, onClick: () => setSetupTab("bot") },
+    { label: "Add what it should know", done: contexts.length > 0, onClick: () => setSetupTab("knowledge") },
+    {
+      label: "Ask it a question in the preview",
+      done: messages.length > 0,
+      onClick: () => {
+        switchPreview("mine");
+        setChatOpen(true);
+      },
+    },
+  ];
+  const showChecklist = !checklistHidden && loaded.bot && loaded.contexts && loaded.messages && !contextsError
+    && checklist.some((step) => !step.done);
+  const hideChecklist = () => {
+    setChecklistHidden(true);
+    localStorage.setItem(`checklist-hidden:${user.uid}`, "1");
   };
 
   return (
@@ -322,14 +410,53 @@ export default function Home() {
                 </Box>
                 {user && (
                   <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Chip label={`Hello, ${user.displayName}`} sx={{ bgcolor: "rgba(156, 39, 176, 0.2)" }} />
-                    <Button variant="outlined" onClick={signOutUser} startIcon={<Logout />} sx={{ borderColor: "#b388ff", color: "#b388ff" }}>
-                      Sign Out
+                    <Button
+                      onClick={(e) => setAccountMenu(e.currentTarget)}
+                      endIcon={<ArrowDropDown />}
+                      aria-haspopup="menu"
+                      aria-expanded={Boolean(accountMenu)}
+                      sx={{ bgcolor: "rgba(156, 39, 176, 0.2)", color: "white", borderRadius: 4, textTransform: "none", px: 1.5 }}
+                    >
+                      Hello, {user.displayName}
                     </Button>
+                    {/* Everything about the account in one place */}
+                    <Menu anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>
+                      <MenuItem
+                        onClick={() => {
+                          setAccountMenu(null);
+                          signOutUser();
+                        }}
+                      >
+                        <ListItemIcon><Logout fontSize="small" /></ListItemIcon>
+                        Sign out
+                      </MenuItem>
+                      <Divider />
+                      <MenuItem
+                        onClick={() => {
+                          setAccountMenu(null);
+                          setConfirmDeleteAccount(true);
+                        }}
+                        sx={{ color: "#ff8a80" }}
+                      >
+                        <ListItemIcon><DeleteForeverOutlined fontSize="small" sx={{ color: "#ff8a80" }} /></ListItemIcon>
+                        Delete my account…
+                      </MenuItem>
+                    </Menu>
                   </Box>
                 )}
               </Box>
             </Grid>
+
+            {accountStatus && (
+              <Grid size={12} sx={{ p: 2, pb: 0 }}>
+                <Alert
+                  severity={accountStatus.error ? "error" : "info"}
+                  onClose={accountStatus.text.endsWith("…") ? undefined : () => setAccountStatus(null)}
+                >
+                  {accountStatus.text}
+                </Alert>
+              </Grid>
+            )}
 
             {!user ? (
               <Grid size={12} sx={{
@@ -362,6 +489,7 @@ export default function Home() {
                   bgcolor: "rgba(30, 30, 30, 0.6)",
                   borderRight: { md: "1px solid rgba(255, 255, 255, 0.1)" },
                 }}>
+                  {showChecklist && <GettingStarted steps={checklist} onHide={hideChecklist} />}
                   <Tabs
                     value={setupTab}
                     onChange={(_, tab) => setSetupTab(tab)}
@@ -377,11 +505,11 @@ export default function Home() {
                       "& .MuiTabs-indicator": { bgcolor: "#7c4dff" },
                     }}
                   >
-                    <Tab value="bot" label="Your bot" />
-                    <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} />
-                    <Tab value="sources" label="Last answer" />
+                    <Tab value="bot" label="Your bot" id="tab-bot" aria-controls="setup-panel" />
+                    <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
+                    <Tab value="sources" label="Last answer" id="tab-sources" aria-controls="setup-panel" />
                   </Tabs>
-                  <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5 }}>
+                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5 }}>
                     {setupTab === "bot" && (
                       <BotSettings
                         form={botForm}
@@ -451,6 +579,7 @@ export default function Home() {
                       draft={draft}
                       onDraftChange={setDraft}
                       onSend={handleSend}
+                      onStop={() => replyControl.current?.abort()}
                       onClear={() => (isSample ? handleClearChat() : setConfirmClear(true))}
                       onClose={() => setChatOpen(false)}
                     />
@@ -494,6 +623,18 @@ export default function Home() {
         >
           &quot;{deleting?.kind === "url" ? deleting?.source : deleting?.title}&quot; will be removed, and the chatbot
           won&apos;t use it anymore. This can&apos;t be undone.
+        </ConfirmDialog>
+
+        <ConfirmDialog
+          open={confirmDeleteAccount}
+          title="Delete your account?"
+          confirmLabel="Delete account"
+          danger
+          onConfirm={handleDeleteAccount}
+          onCancel={() => setConfirmDeleteAccount(false)}
+        >
+          Your bot setup, everything in its knowledge, your chat history and your ConvoCraft sign-in will be deleted.
+          Google will ask you to confirm it&apos;s you first. This can&apos;t be undone.
         </ConfirmDialog>
 
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

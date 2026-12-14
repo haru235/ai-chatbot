@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Box, CircularProgress, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
-import { Close, DeleteSweep, Send, SmartToy } from "@mui/icons-material";
+import { useEffect, useRef, useState } from "react";
+import { Box, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
+import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, SmartToy, Stop } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
 import { errorText, fieldSx, purpleButtonSx } from "@/app/theme";
@@ -40,34 +40,103 @@ const MARKDOWN_COMPONENTS = {
   td: ({ children }) => <td style={{ border: "1px solid #555", padding: "0.4rem", wordWrap: "break-word" }}>{children}</td>,
 };
 
+// Three dots that pulse while the bot is thinking, before its reply starts
+function TypingDots() {
+  return (
+    <Box role="status" aria-label="Typing" sx={{ display: "flex", gap: 0.5, py: 0.75, px: 0.25 }}>
+      {[0, 1, 2].map((i) => (
+        <Box
+          key={i}
+          sx={{
+            width: 7,
+            height: 7,
+            borderRadius: "50%",
+            bgcolor: "#e1bee7",
+            animation: "typing 1.2s ease-in-out infinite",
+            animationDelay: `${i * 0.15}s`,
+            "@keyframes typing": { "0%, 60%, 100%": { opacity: 0.3 }, "30%": { opacity: 1 } },
+            "@media (prefers-reduced-motion: reduce)": { animation: "none", opacity: 0.7 },
+          }}
+        />
+      ))}
+    </Box>
+  );
+}
+
+// Copies a reply's text, and says so for a moment
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (error) {
+      console.error("Copying failed:", error);
+    }
+  };
+  return (
+    <Tooltip title={copied ? "Copied" : "Copy"}>
+      <IconButton size="small" onClick={copy} aria-label={copied ? "Copied" : "Copy reply"} sx={{ color: "#b3b3b3", p: 0.5 }}>
+        {copied ? <Check sx={{ fontSize: 16 }} /> : <ContentCopy sx={{ fontSize: 16 }} />}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 // The chat window that opens from the bubble in the preview. On phones it
 // covers the whole screen, as chat widgets do; it renders at the page level
 // there, because the blurred panel around the preview would otherwise hold
 // the full-screen window.
 export default function ChatWindow({
   bot, messages, streamingReply, error, isLoading, isPhone,
-  draft, onDraftChange, onSend, onClear, onClose,
+  draft, onDraftChange, onSend, onStop, onClear, onClose,
 }) {
-  const endRef = useRef(null);
-  const inputRef = useRef(null);
+  // The list and message box, once they're on the page. On phones the window
+  // renders through a Portal, which mounts its contents a moment later, so
+  // the effects below wait for these instead of reading refs on first render.
+  const [list, setList] = useState(null);
+  const [input, setInput] = useState(null);
+  const atBottom = useRef(true); // whether the visitor is reading the latest messages
+  const [showJump, setShowJump] = useState(false);
 
   // The greeting, the history, and the reply that's streaming in
   const shown = [
-    { role: "assistant", content: bot.greeting },
+    { role: "assistant", content: bot.greeting, greeting: true },
     ...messages,
-    ...(streamingReply !== null ? [{ role: "assistant", content: streamingReply || "…" }] : []),
+    ...(streamingReply !== null ? [{ role: "assistant", content: streamingReply, streaming: true }] : []),
   ];
 
-  // Keep the latest message in view
+  const scrollToEnd = (behavior = "smooth") => {
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior });
+  };
+  const handleScroll = () => {
+    atBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    setShowJump(!atBottom.current);
+  };
+  // Scrolling up with the wheel or a finger stops following the reply right
+  // away, before the scroll event; otherwise the next word could arrive first
+  // and pull the view back down.
+  const stopFollowing = (e) => {
+    if (e.type === "touchmove" || e.deltaY < 0) atBottom.current = false;
+  };
+
+  // New text keeps the latest message in view, unless the visitor has
+  // scrolled up to read. Sending a message always scrolls down to it.
+  const sentCount = messages.filter((m) => m.role === "user").length;
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages, streamingReply, error]);
+    atBottom.current = true;
+    list?.scrollTo({ top: list.scrollHeight });
+  }, [list, sentCount]);
+  useEffect(() => {
+    if (atBottom.current) list?.scrollTo({ top: list.scrollHeight });
+  }, [list, messages.length, streamingReply, error]);
 
   // The message box stays usable while a reply streams in (sending waits for
   // it), and gets focus back when the reply is done, also after clicking Send.
   useEffect(() => {
-    if (!isLoading) inputRef.current?.focus();
-  }, [isLoading]);
+    if (!isLoading) input?.focus();
+  }, [input, isLoading]);
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -75,6 +144,7 @@ export default function ChatWindow({
       onSend();
     }
   };
+  const replyStreaming = streamingReply !== null;
 
   return (
     <Portal disablePortal={!isPhone}>
@@ -82,6 +152,9 @@ export default function ChatWindow({
         elevation={8}
         role="dialog"
         aria-label={`Chat with ${bot.name}`}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
         sx={{
           position: { xs: "fixed", sm: "absolute" },
           inset: { xs: 0, sm: "auto" },
@@ -112,11 +185,26 @@ export default function ChatWindow({
           </IconButton>
         </Box>
 
-        <Box sx={{ flexGrow: 1, overflowY: "auto", p: 1.5 }}>
+        <Box
+          ref={setList}
+          onScroll={handleScroll}
+          onWheel={stopFollowing}
+          onTouchMove={stopFollowing}
+          role="log"
+          aria-label="Conversation"
+          aria-busy={replyStreaming}
+          sx={{ flexGrow: 1, overflowY: "auto", p: 1.5, position: "relative" }}
+        >
           {shown.map((msg, index) => (
             <Box
               key={msg.id || `m${index}`}
-              sx={{ display: "flex", justifyContent: msg.role === "assistant" ? "flex-start" : "flex-end", mb: 1 }}
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: msg.role === "assistant" ? "flex-start" : "flex-end",
+                mb: 1,
+                "&:hover .copy, &:focus-within .copy": { opacity: 1 },
+              }}
             >
               <Paper
                 elevation={1}
@@ -130,12 +218,31 @@ export default function ChatWindow({
                   borderRadius: "12px",
                 }}
               >
-                <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>
+                {msg.streaming && !msg.content
+                  ? <TypingDots />
+                  : <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>}
               </Paper>
+              {msg.role === "assistant" && !msg.greeting && !msg.streaming && (
+                // Always shown on touch screens, which can't hover
+                <Box className="copy" sx={{ opacity: { xs: 1, sm: 0 }, transition: "opacity 0.15s", mt: 0.25 }}>
+                  <CopyButton text={msg.content} />
+                </Box>
+              )}
             </Box>
           ))}
-          <div ref={endRef} />
         </Box>
+        {showJump && (
+          <Box sx={{ position: "relative", height: 0 }}>
+            <Fab
+              size="small"
+              onClick={() => scrollToEnd()}
+              aria-label="Jump to the latest message"
+              sx={{ position: "absolute", right: 12, bottom: 8, bgcolor: "#333", color: "white", "&:hover": { bgcolor: "#444" } }}
+            >
+              <KeyboardArrowDown />
+            </Fab>
+          </Box>
+        )}
 
         {error && (
           <Typography role="alert" variant="body2" sx={{ ...errorText, px: 1.5, pb: 1 }}>
@@ -150,19 +257,21 @@ export default function ChatWindow({
             slotProps={{ htmlInput: { maxLength: LIMITS.messageChars, "aria-label": "Message" } }}
             fullWidth
             size="small"
-            inputRef={inputRef}
+            inputRef={setInput}
             onKeyDown={handleKeyDown}
             sx={fieldSx}
           />
-          <IconButton
-            onClick={onSend}
-            onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
-            disabled={isLoading}
-            aria-label="Send"
-            sx={{ ...purpleButtonSx, color: "white", borderRadius: 2, width: 40, height: 40 }}
-          >
-            {isLoading ? <CircularProgress size={20} color="inherit" /> : <Send fontSize="small" />}
-          </IconButton>
+          {/* While a reply is coming, the button stops it */}
+          <Tooltip title={isLoading ? "Stop the reply" : "Send"}>
+            <IconButton
+              onClick={isLoading ? onStop : onSend}
+              onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
+              aria-label={isLoading ? "Stop the reply" : "Send"}
+              sx={{ ...purpleButtonSx, color: "white", borderRadius: 2, width: 40, height: 40, flexShrink: 0 }}
+            >
+              {isLoading ? <Stop fontSize="small" /> : <Send fontSize="small" />}
+            </IconButton>
+          </Tooltip>
         </Box>
       </Paper>
     </Portal>
