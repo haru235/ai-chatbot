@@ -1,30 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Box, Button, Checkbox, FormControlLabel, IconButton, LinearProgress, Paper, TextField, Tooltip, Typography,
+  Box, Button, IconButton, LinearProgress, Paper, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
-import { Add, DeleteOutlined, Edit, Language, Notes, Refresh } from "@mui/icons-material";
+import { Add, DeleteOutlined, Description, Edit, Language, Notes, Refresh, UploadFile } from "@mui/icons-material";
+import { LIMITS } from "@/app/limits";
 import { describeSource, isValidHttpUrl } from "@/app/utils";
 import { cardSx, errorText, fieldSx, mutedText, progressSx, purpleButtonSx } from "@/app/theme";
 
-// The "Knowledge" tab: add notes and web pages, and manage what's been added.
-// onAdd resolves to true once the addition is saved.
+const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"];
+const KIND_ICONS = { url: Language, file: Description, text: Notes };
+const KIND_NAMES = { url: "Web page", file: "File", text: "Note" };
+
+// The "Knowledge" tab: add notes, web pages and files, and manage what's been
+// added. onAdd gets { text }, { url } or { file } and resolves to true once
+// the addition is saved.
 export default function KnowledgePanel({
   contexts, loadError, busy, progress, message, onAdd, onEdit, onRefresh, onDelete,
 }) {
+  const [mode, setMode] = useState("text"); // "text", "url" or "file"
   const [input, setInput] = useState("");
-  const [isUrl, setIsUrl] = useState(false);
+  const [file, setFile] = useState(null);
   const [inputError, setInputError] = useState("");
+  const fileInput = useRef(null);
+
+  const switchMode = (next) => {
+    if (!next) return;
+    setMode(next);
+    setInput("");
+    setFile(null);
+    setInputError("");
+  };
+
+  const chooseFile = (chosen) => {
+    setInputError("");
+    setFile(null);
+    if (!chosen) return;
+    const extension = `.${chosen.name.split(".").pop().toLowerCase()}`;
+    if (extension === ".doc") return setInputError("Old .doc files can't be read. Save it as .docx in Word, then upload that.");
+    if (!FILE_EXTENSIONS.includes(extension)) return setInputError("Choose a PDF, Word (.docx), text (.txt) or Markdown (.md) file.");
+    if (chosen.size > LIMITS.fileBytes) return setInputError(`Files can be up to ${LIMITS.fileBytes / 1024 / 1024} MB.`);
+    setFile(chosen);
+  };
 
   const handleAdd = async () => {
     const text = input.trim();
-    if (!text) return setInputError(isUrl ? "Enter a web page address." : "Write a note first.");
-    if (isUrl && !isValidHttpUrl(text)) return setInputError("That address should start with http:// or https://.");
+    if (mode === "file" && !file) return setInputError("Choose a file first.");
+    if (mode === "text" && !text) return setInputError("Write a note first.");
+    if (mode === "url" && !text) return setInputError("Enter a web page address.");
+    if (mode === "url" && !isValidHttpUrl(text)) return setInputError("That address should start with http:// or https://.");
     setInputError("");
-    if (await onAdd(text, isUrl)) {
+    const added = await onAdd(mode === "file" ? { file } : mode === "url" ? { url: text } : { text });
+    if (added) {
       setInput("");
-      setIsUrl(false);
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
     }
   };
 
@@ -33,34 +64,64 @@ export default function KnowledgePanel({
   return (
     <>
       <Typography variant="body2" sx={{ ...mutedText, mb: 2 }}>
-        What your bot knows: notes and web pages it answers from, such as your FAQ, prices or policies.
+        What your bot knows: notes, web pages and files it answers from, such as your FAQ, prices or policies.
       </Typography>
-      <FormControlLabel
-        control={
-          <Checkbox
-            checked={isUrl}
-            onChange={(e) => {
-              setIsUrl(e.target.checked);
-              setInput("");
-              setInputError("");
-            }}
-            sx={{ color: "#b388ff", "&.Mui-checked": { color: "#7c4dff" } }}
-          />
-        }
-        label="Add a web page"
-        sx={{ mb: 1, "& .MuiFormControlLabel-label": { fontSize: "0.9rem" } }}
-      />
-      <TextField
-        label={isUrl ? "Web page address" : "Note"}
-        placeholder={isUrl ? "https://…" : "Paste your FAQ, opening hours, prices…"}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        multiline={!isUrl}
-        rows={isUrl ? 1 : 4}
+      <ToggleButtonGroup
+        size="small"
+        exclusive
         fullWidth
-        slotProps={{ inputLabel: { shrink: true } }}
-        sx={{ mb: 2, ...fieldSx }}
-      />
+        value={mode}
+        onChange={(_, next) => switchMode(next)}
+        disabled={busy}
+        aria-label="What to add"
+        sx={{
+          mb: 2,
+          "& .MuiToggleButton-root": { textTransform: "none", color: "#b3b3b3", borderColor: "rgba(179, 136, 255, 0.4)" },
+          "& .Mui-selected": { color: "white !important", bgcolor: "rgba(124, 77, 255, 0.45) !important" },
+        }}
+      >
+        <ToggleButton value="text">Note</ToggleButton>
+        <ToggleButton value="url">Web page</ToggleButton>
+        <ToggleButton value="file">File</ToggleButton>
+      </ToggleButtonGroup>
+      {mode === "file" ? (
+        <Box sx={{ mb: 2 }}>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={FILE_EXTENSIONS.join(",")}
+            hidden
+            onChange={(e) => chooseFile(e.target.files?.[0])}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<UploadFile />}
+            onClick={() => fileInput.current?.click()}
+            disabled={busy}
+            fullWidth
+            sx={{ borderColor: "rgba(179, 136, 255, 0.5)", color: "#e1bee7", textTransform: "none", justifyContent: "flex-start", py: 1.5 }}
+          >
+            <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {file ? file.name : "Choose a file"}
+            </Box>
+          </Button>
+          <Typography variant="caption" component="div" sx={{ ...mutedText, mt: 0.5 }}>
+            PDF, Word (.docx), text or Markdown, up to {LIMITS.fileBytes / 1024 / 1024} MB. Uploading a file with the same name replaces it.
+          </Typography>
+        </Box>
+      ) : (
+        <TextField
+          label={mode === "url" ? "Web page address" : "Note"}
+          placeholder={mode === "url" ? "https://…" : "Paste your FAQ, opening hours, prices…"}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          multiline={mode === "text"}
+          rows={mode === "url" ? 1 : 4}
+          fullWidth
+          slotProps={{ inputLabel: { shrink: true } }}
+          sx={{ mb: 2, ...fieldSx }}
+        />
+      )}
       <Button
         variant="contained"
         onClick={handleAdd}
@@ -89,23 +150,24 @@ export default function KnowledgePanel({
       )}
       {!loadError && contexts.length === 0 && (
         <Typography variant="body2" sx={mutedText}>
-          Nothing added yet. Notes and web pages you add will show up here.
+          Nothing added yet. Notes, web pages and files you add will show up here.
         </Typography>
       )}
       {contexts.map((context) => {
         const isPage = context.kind === "url";
+        const Icon = KIND_ICONS[context.kind] || Notes;
         return (
           <Paper key={context.id} elevation={1} sx={{ ...cardSx, p: 1.5, pl: 2, mb: 1.5, display: "flex", alignItems: "center", gap: 1 }}>
-            {isPage ? <Language fontSize="small" sx={{ color: "#b388ff" }} /> : <Notes fontSize="small" sx={{ color: "#b388ff" }} />}
+            <Icon fontSize="small" sx={{ color: "#b388ff" }} />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Typography variant="body2" noWrap title={isPage ? context.source : context.content}>
+              <Typography variant="body2" noWrap title={isPage ? context.source : context.content || context.title}>
                 {isPage ? describeSource({ source: context.source }) : context.title}
               </Typography>
               <Typography variant="caption" sx={mutedText}>
-                {isPage ? "Web page" : "Note"} · {context.pieces} piece{context.pieces === 1 ? "" : "s"} · {new Date(context.updated_at).toLocaleDateString()}
+                {KIND_NAMES[context.kind] || "Note"} · {context.pieces} piece{context.pieces === 1 ? "" : "s"} · {new Date(context.updated_at).toLocaleDateString()}
               </Typography>
             </Box>
-            {isPage ? (
+            {context.kind === "file" ? null : isPage ? (
               <Tooltip title="Read the web page again">
                 <span>
                   <IconButton size="small" disabled={busy} onClick={() => onRefresh(context)} aria-label="Refresh web page">

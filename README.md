@@ -8,7 +8,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - Set up the bot: its name, greeting, who it is ("You are customer support for…") and what to do when it doesn't know
 - "Try a sample" sets up a coffee shop's support bot in one click
 - A preview of a website with the chat in a floating bubble, full screen on phones
-- Teach it with notes and web pages, then see, edit, refresh or delete them under "Knowledge"
+- Teach it with notes, web pages and files (PDF, Word .docx, text, Markdown), then see, edit, refresh or delete them under "Knowledge"
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
 - "Last answer" shows what it found for each question
@@ -93,6 +93,7 @@ Before you begin, ensure you have met the following requirements:
      ```
    - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
    - Then run [`supabase/usage-limits.sql`](supabase/usage-limits.sql). It keeps the daily usage counts behind the limits in [`app/limits.js`](app/limits.js); chat and adding context stop working until it exists.
+   - Then run [`supabase/file-uploads.sql`](supabase/file-uploads.sql). It lets uploaded files be saved as knowledge.
 
 5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:
@@ -126,7 +127,7 @@ Before you begin, ensure you have met the following requirements:
 
 1. Sign in using your Google account
 2. Under "Your bot", set its name, greeting, who it is and what it does when it doesn't know, or click "Try a sample"
-3. Under "Knowledge", add notes or web pages it should answer from
+3. Under "Knowledge", add notes, web pages or files it should answer from
 4. Click the chat bubble in the preview and ask it questions. "Last answer" shows what it found
 5. Start over with Clear chat in the chat window
 

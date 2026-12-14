@@ -17,10 +17,11 @@ export function splitPieceLabel(content) {
   return { section: (path.length > 1 ? path.slice(1) : path).join(" > "), text: content.slice(at + 4) };
 }
 
-// A short, readable label for where a matched source came from:
-// a website shows its address, a typed note shows whose note it is.
+// A short, readable label for where a matched source came from: a web page
+// shows its address, a file its name, and a typed note whose note it is.
 export function describeSource(metadata, currentUserId) {
   const source = metadata?.source || "";
+  if (metadata?.kind === "file") return source;
   if (isValidHttpUrl(source)) {
     const url = new URL(source);
     return url.hostname.replace(/^www\./, "") + (url.pathname === "/" ? "" : url.pathname);

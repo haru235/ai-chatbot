@@ -139,16 +139,17 @@ export default function Home() {
     }
   };
 
-  // Adds, edits or refreshes knowledge through /api/addContext, showing its
-  // progress. body is { text, isUrl } to add, { contextId, text } to edit a
-  // note, or { contextId } to read a web page again. Returns true if saved.
-  const saveKnowledge = async (body, doneMessage) => {
+  // Adds, edits or refreshes knowledge, showing its progress. For
+  // /api/addContext, body is { text, isUrl } to add, { contextId, text } to
+  // edit a note, or { contextId } to read a web page again; /api/addFile takes
+  // a FormData upload. Returns true if saved.
+  const saveKnowledge = async (url, body, doneMessage) => {
     setKnowledgeBusy(true);
     setKnowledgeProgress(1);
     setKnowledgeNotice(null);
     try {
       let serverError = null;
-      await postStream("/api/addContext", body, (data) => {
+      await postStream(url, body, (data) => {
         if (data.error) serverError = data.error;
         else if (data.percentage !== undefined) setKnowledgeProgress(Math.max(1, data.percentage));
       });
@@ -164,6 +165,17 @@ export default function Home() {
       setKnowledgeProgress(0);
       loadContexts();
     }
+  };
+
+  // { text }, { url } or { file } from the Knowledge tab
+  const addKnowledge = ({ text, url, file }) => {
+    const done = "Added. Your bot can use it now.";
+    if (file) {
+      const form = new FormData();
+      form.append("file", file);
+      return saveKnowledge("/api/addFile", form, done);
+    }
+    return saveKnowledge("/api/addContext", url ? { text: url, isUrl: true } : { text }, done);
   };
 
   const handleDelete = async () => {
@@ -389,9 +401,9 @@ export default function Home() {
                         busy={knowledgeBusy}
                         progress={knowledgeProgress}
                         message={knowledgeNotice}
-                        onAdd={(text, isUrl) => saveKnowledge({ text, isUrl }, "Added. Your bot can use it now.")}
+                        onAdd={addKnowledge}
                         onEdit={setEditing}
-                        onRefresh={(context) => saveKnowledge({ contextId: context.id }, "The web page was read again.")}
+                        onRefresh={(context) => saveKnowledge("/api/addContext", { contextId: context.id }, "The web page was read again.")}
                         onDelete={setDeleting}
                       />
                     )}
@@ -456,7 +468,7 @@ export default function Home() {
             onSave={(text) => {
               const id = editing.id;
               setEditing(null);
-              saveKnowledge({ contextId: id, text }, "The note was saved.");
+              saveKnowledge("/api/addContext", { contextId: id, text }, "The note was saved.");
             }}
           />
         )}
@@ -474,7 +486,7 @@ export default function Home() {
 
         <ConfirmDialog
           open={Boolean(deleting)}
-          title={`Delete this ${deleting?.kind === "url" ? "web page" : "note"}?`}
+          title={`Delete this ${{ url: "web page", file: "file" }[deleting?.kind] || "note"}?`}
           confirmLabel="Delete"
           danger
           onConfirm={handleDelete}

@@ -26,14 +26,13 @@ export async function authedFetch(url, options = {}) {
   });
 }
 
-// Posts JSON to an API route and reads its streamed reply line by line
-// (see readJsonLines). Throws with the server's message if it refuses.
+// Posts to an API route (JSON, or a FormData upload) and reads its streamed
+// reply line by line (see readJsonLines). Throws with the server's message if
+// it refuses.
 export async function postStream(url, body, onLine) {
-  const response = await authedFetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const response = await authedFetch(url, body instanceof FormData
+    ? { method: "POST", body }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || `Something went wrong (error ${response.status}).`);

@@ -11,12 +11,12 @@ export default function HelpDialog({ open, onClose }) {
         <Typography component="ol" sx={{ color: "#e1bee7", pl: 2.5, m: 0, "& li": { mb: 1 } }}>
           <li>Under &quot;Your bot&quot;, give it a name, a greeting, and tell it who it is. To see an example first, switch the preview to &quot;Sample: coffee shop&quot;.</li>
           <li>Say what it should do when it doesn&apos;t know an answer, such as pointing visitors to your email.</li>
-          <li>Under &quot;Knowledge&quot;, add notes or web pages it should answer from. Edit or delete them any time.</li>
+          <li>Under &quot;Knowledge&quot;, add notes, web pages or files (PDF, Word, text) it should answer from. Edit or delete them any time.</li>
           <li>Click the chat bubble in the preview and talk to it like a visitor would.</li>
           <li>&quot;Last answer&quot; shows what it found in its knowledge for your last question.</li>
         </Typography>
         <Typography variant="body2" sx={{ color: "#e1bee7", mt: 2 }}>
-          Each account can send {LIMITS.messagesPerDay} messages and add or edit {LIMITS.additionsPerDay} notes or web pages a day.
+          Each account can send {LIMITS.messagesPerDay} messages and add or edit {LIMITS.additionsPerDay} notes, web pages or files a day.
         </Typography>
       </DialogContent>
       <DialogActions>
