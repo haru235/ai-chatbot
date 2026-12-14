@@ -3,7 +3,8 @@ rules_version = '2';
 // ConvoCraft: Firestore security rules.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 //
-// The app stores chat history in one collection, "messages". Each message is
+// The app stores chat history in "messages" and each user's bot setup in
+// "bots". Each message is
 // { userId, role, content, timestamp }. A signed-in user may only see and write
 // their own messages. Everything else is denied.
 service cloud.firestore {
@@ -29,15 +30,29 @@ service cloud.firestore {
         && request.resource.data.content.size() <= 20000
         && request.resource.data.timestamp is timestamp;
 
-      // The app streams the assistant's reply by updating its content. Only the
-      // content of your own message may change.
-      allow update: if ownsExisting()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content'])
-        && request.resource.data.content is string
-        && request.resource.data.content.size() <= 20000;
+      // Messages are never edited: a streamed reply is saved once, when complete.
 
       // Clear chat deletes the user's own messages.
       allow delete: if ownsExisting();
+    }
+
+    // Each user's bot setup, stored under their user id:
+    // { name, greeting, identity, fallback, onlyNotes, updatedAt }.
+    match /bots/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      allow read, delete: if isOwner();
+
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['name', 'greeting', 'identity', 'fallback', 'onlyNotes', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.greeting is string && request.resource.data.greeting.size() <= 300
+        && request.resource.data.identity is string && request.resource.data.identity.size() <= 1000
+        && request.resource.data.fallback is string && request.resource.data.fallback.size() <= 500
+        && request.resource.data.onlyNotes is bool
+        && request.resource.data.updatedAt == request.time;
     }
 
     // Nothing else is readable or writable.

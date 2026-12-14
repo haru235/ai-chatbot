@@ -7,4 +7,8 @@ export const LIMITS = {
   messageChars: 4000, // longest chat message
   noteChars: 20000, // longest note
   piecesPerContext: 200, // most searchable pieces one note or website can make
+  botNameChars: 40, // bot settings: name
+  botGreetingChars: 300, // first message visitors see
+  botIdentityChars: 1000, // "who is your bot?"
+  botFallbackChars: 500, // "when the notes don't have the answer"
 };

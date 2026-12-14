@@ -1,14 +1,17 @@
 # ConvoCraft
 
-This project is a real-time chat application built with Next.js, React, Firebase, and Supabase. It features user authentication, real-time messaging, RAG and streaming responses from an AI assistant.
+ConvoCraft lets you build a support chatbot for a website and try it the way visitors would: in a chat bubble on a preview of the site. Built with Next.js, React, Firebase, Supabase and OpenAI.
 
 ## Features
 
 - Google Sign-In with Firebase; the API routes only accept verified sign-ins
-- Add context as text or from a website, then see, edit, refresh or delete it under "My context"
+- Set up the bot: its name, greeting, who it is ("You are customer support for…") and what to do when it doesn't know
+- "Try a sample" sets up a coffee shop's support bot in one click
+- A preview of a website with the chat in a floating bubble, full screen on phones
+- Teach it with notes and web pages, then see, edit, refresh or delete them under "Knowledge"
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
-- "Only use my context" to answer strictly from your notes, without general knowledge
-- Matched sources shown beside each answer
+- "Answer only from its knowledge", or let it answer general questions too
+- "Last answer" shows what it found for each question
 - Replies in the language you write in, or one you pick
 - Chat history in Firestore, with Clear chat
 - Daily limits per account, so a public demo can't run up the OpenAI bill
@@ -122,9 +125,10 @@ Before you begin, ensure you have met the following requirements:
 ## Usage
 
 1. Sign in using your Google account
-2. Add context in the right panel: type a note, or tick "Add Website" and enter an address
-3. Ask questions. The sources used for each answer appear under "Matched sources"
-4. Manage what you've added under "My context", and start over with Clear chat
+2. Under "Your bot", set its name, greeting, who it is and what it does when it doesn't know, or click "Try a sample"
+3. Under "Knowledge", add notes or web pages it should answer from
+4. Click the chat bubble in the preview and ask it questions. "Last answer" shows what it found
+5. Start over with Clear chat in the chat window
 
 ## Contributing
 
