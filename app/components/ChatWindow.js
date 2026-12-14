@@ -49,6 +49,7 @@ export default function ChatWindow({
   draft, onDraftChange, onSend, onClear, onClose,
 }) {
   const endRef = useRef(null);
+  const inputRef = useRef(null);
 
   // The greeting, the history, and the reply that's streaming in
   const shown = [
@@ -61,6 +62,12 @@ export default function ChatWindow({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, streamingReply, error]);
+
+  // The message box stays usable while a reply streams in (sending waits for
+  // it), and gets focus back when the reply is done, also after clicking Send.
+  useEffect(() => {
+    if (!isLoading) inputRef.current?.focus();
+  }, [isLoading]);
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -143,13 +150,13 @@ export default function ChatWindow({
             slotProps={{ htmlInput: { maxLength: LIMITS.messageChars, "aria-label": "Message" } }}
             fullWidth
             size="small"
-            disabled={isLoading}
+            inputRef={inputRef}
             onKeyDown={handleKeyDown}
-            autoFocus
             sx={fieldSx}
           />
           <IconButton
             onClick={onSend}
+            onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
             disabled={isLoading}
             aria-label="Send"
             sx={{ ...purpleButtonSx, color: "white", borderRadius: 2, width: 40, height: 40 }}
