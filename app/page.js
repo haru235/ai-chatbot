@@ -264,6 +264,7 @@ export default function Home() {
         messages: [...history, userMessage].map(({ role, content }) => ({ role, content })),
         query: text,
         ...(sample ? { sample: true } : { bot: savedBot }),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, // so the bot knows today's date here
         language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the visitor's language
       }, (data) => {
         if (data.type === "context") {
