@@ -32,17 +32,17 @@ function questionsPerDay(questions) {
     const day = byKey[dayKey(q.created_at)];
     if (!day) continue;
     day.total += 1;
-    if (q.matches === 0) day.uncovered += 1;
+    if (!q.covered) day.uncovered += 1;
   }
   return days;
 }
 
-// Questions no knowledge matched, with the same question asked twice counted
+// Questions the bot's knowledge didn't answer, with the same question asked twice counted
 // once, most asked first
 function uncoveredQuestions(questions) {
   const groups = new Map();
   for (const q of questions) {
-    if (q.matches !== 0) continue;
+    if (q.covered) continue;
     const key = q.question.trim().toLowerCase().replace(/[?!.\s]+$/, "");
     const group = groups.get(key);
     if (group) group.count += 1;
@@ -149,7 +149,7 @@ export default function StatsPanel({ onAddAnswer }) {
   }, [load]);
 
   const questions = data?.questions || [];
-  const covered = questions.filter((q) => q.matches > 0).length;
+  const covered = questions.filter((q) => q.covered).length;
   const uncovered = uncoveredQuestions(questions);
   const days = questionsPerDay(questions);
 
@@ -198,7 +198,7 @@ export default function StatsPanel({ onAddAnswer }) {
             Questions its knowledge didn&apos;t cover
           </Typography>
           {uncovered.length === 0 ? (
-            <Typography variant="body2" sx={mutedText}>None. Every question matched something it knows.</Typography>
+            <Typography variant="body2" sx={mutedText}>None. It had an answer for every question.</Typography>
           ) : (
             <>
               <Typography variant="caption" component="p" sx={{ ...mutedText, mb: 1 }}>

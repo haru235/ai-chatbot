@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { cleanBot, SAMPLE_BOT, SAMPLE_NOTE } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
 import { getSignedInUser } from "@/app/api/auth";
@@ -55,11 +55,17 @@ export async function POST(req) {
   // The client sends the new message as the last one; fall back to the query
   const question = history.at(-1)?.role === "user" ? history.pop() : { role: "user", content: query };
 
+  // What Stats needs to know, filled in below and recorded once the reply has
+  // been sent, so the visitor doesn't wait for it. The sample isn't counted.
+  const outcome = { question: question.content, documents: null, reply: "", complete: false };
+  if (!isSample) after(() => outcome.documents && recordQuestion(user.uid, outcome));
+
   return streamJsonLines(async (send) => {
-    let recording = null; // the stats write, finished before the response ends
     try {
-      const documents = isSample ? SAMPLE_DOCUMENTS : await findNotes(user.uid, history, question.content);
-      if (!isSample) recording = recordQuestion(user.uid, question.content, documents);
+      // Follow-ups are searched, and counted, as a question that stands on its own
+      if (!isSample) outcome.question = await buildSearchQuery(history, question.content);
+      const documents = isSample ? SAMPLE_DOCUMENTS : await findNotes(user.uid, outcome.question);
+      outcome.documents = documents;
       console.log("Chat request:", { history: history.length, sample: isSample, notes: documents.length, language });
       send({ type: "context", documents });
 
@@ -77,8 +83,11 @@ export async function POST(req) {
       }, { signal: req.signal }); // stops generating (and billing) when the visitor presses Stop
       for await (const chunk of completion) {
         const content = chunk.choices[0]?.delta?.content;
-        if (content) send({ type: "content", content });
+        if (!content) continue;
+        outcome.reply += content;
+        send({ type: "content", content });
       }
+      outcome.complete = !req.signal.aborted;
     } catch (error) {
       if (req.signal.aborted) return; // stopped by the visitor: nobody is listening
       console.error("Error answering a chat message:", error);
@@ -89,8 +98,6 @@ export async function POST(req) {
           ? "The assistant is busy or out of credit right now. Please try again later."
           : "The assistant couldn't answer right now. Please try again.",
       });
-    } finally {
-      await recording;
     }
   });
 }
@@ -146,10 +153,9 @@ function systemPrompt(bot, language) {
 
 // The user's notes that best match the question. Each user's notes are
 // private to them.
-async function findNotes(userId, history, question) {
+async function findNotes(userId, searchQuery) {
   const { data, error } = await supabase.rpc("match_documents", {
-    // Search with a standalone version of the question, so follow-ups find the right notes
-    query_embedding: await getEmbedding(await buildSearchQuery(history, question)),
+    query_embedding: await getEmbedding(searchQuery),
     match_threshold: MATCH_THRESHOLD,
     match_count: 8, // enough to cover a question that spans several sections
     user_id: userId,

@@ -6,7 +6,7 @@ import { STATS_DAYS, recentQuestions } from "@/app/api/stats";
 export const dynamic = "force-dynamic";
 
 // GET: the questions the signed-in user's bot got in the last STATS_DAYS days,
-// for the Stats tab: { days, questions: [{ question, matches, created_at }] }.
+// for the Stats tab: { days, questions: [{ question, covered, created_at }] }.
 export async function GET(req) {
   const user = await getSignedInUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
