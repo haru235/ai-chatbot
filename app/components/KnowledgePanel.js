@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box, Button, IconButton, LinearProgress, Paper, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
@@ -9,18 +9,27 @@ import { LIMITS } from "@/app/limits";
 import { describeSource, isValidHttpUrl } from "@/app/utils";
 import { cardSx, errorText, fieldSx, mutedText, progressSx, purpleButtonSx } from "@/app/theme";
 
-const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"];
+const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"];
 const KIND_ICONS = { url: Language, file: Description, text: Notes };
 const KIND_NAMES = { url: "Web page", file: "File", text: "Note" };
 
 // The "Knowledge" tab: add notes, web pages and files, and manage what's been
 // added. onAdd gets { text }, { url } or { file } and resolves to true once
-// the addition is saved.
+// the addition is saved. A new noteStart ({ text }) starts a note with that
+// text, such as a question from the Stats tab to answer.
 export default function KnowledgePanel({
-  contexts, loadError, busy, progress, message, onAdd, onEdit, onRefresh, onDelete,
+  contexts, loadError, busy, progress, message, onAdd, onEdit, onRefresh, onDelete, noteStart,
 }) {
   const [mode, setMode] = useState("text"); // "text", "url" or "file"
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(noteStart?.text || "");
+  const noteBox = useRef(null);
+  // Put the cursor after the started text, ready to type the answer
+  useEffect(() => {
+    const box = noteBox.current;
+    if (!noteStart || !box) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [noteStart]);
   const [file, setFile] = useState(null);
   const [inputError, setInputError] = useState("");
   const fileInput = useRef(null);
@@ -39,7 +48,12 @@ export default function KnowledgePanel({
     if (!chosen) return;
     const extension = `.${chosen.name.split(".").pop().toLowerCase()}`;
     if (extension === ".doc") return setInputError("Old .doc files can't be read. Save it as .docx in Word, then upload that.");
-    if (!FILE_EXTENSIONS.includes(extension)) return setInputError("Choose a PDF, Word (.docx), text (.txt) or Markdown (.md) file.");
+    if (extension === ".heic" || extension === ".heif") {
+      return setInputError("iPhone HEIC photos can't be read. Take a screenshot of it, or save it as JPG, then upload that.");
+    }
+    if (!FILE_EXTENSIONS.includes(extension)) {
+      return setInputError("Choose a PDF, Word (.docx), text (.txt), Markdown (.md) or picture (PNG, JPG, WebP) file.");
+    }
     if (chosen.size > LIMITS.fileBytes) return setInputError(`Files can be up to ${LIMITS.fileBytes / 1024 / 1024} MB.`);
     setFile(chosen);
   };
@@ -106,7 +120,8 @@ export default function KnowledgePanel({
             </Box>
           </Button>
           <Typography variant="caption" component="div" sx={{ ...mutedText, mt: 0.5 }}>
-            PDF, Word (.docx), text or Markdown, up to {LIMITS.fileBytes / 1024 / 1024} MB. Uploading a file with the same name replaces it.
+            PDF, Word (.docx), text, Markdown, or a picture or scan of text, up to {LIMITS.fileBytes / 1024 / 1024} MB.
+            Uploading a file with the same name replaces it.
           </Typography>
         </Box>
       ) : (
@@ -116,6 +131,7 @@ export default function KnowledgePanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           multiline={mode === "text"}
+          inputRef={noteBox}
           rows={mode === "url" ? 1 : 4}
           fullWidth
           slotProps={{ inputLabel: { shrink: true } }}

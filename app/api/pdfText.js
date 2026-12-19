@@ -2,6 +2,7 @@ import { getDocumentProxy } from "unpdf";
 
 // Reads a PDF's text with its layout, in the same shape processHTML gives for
 // web pages: { tag: "title" | "h1".."h3" | "text", text }, in reading order.
+// Returns { blocks, pages }.
 //
 // A PDF has no paragraphs or headings, only positioned pieces of text, and its
 // lines are the printed lines. So the structure is rebuilt:
@@ -59,7 +60,7 @@ export async function pdfBlocks(bytes, title) {
     }
   }
   endParagraph();
-  return blocks;
+  return { blocks, pages: pdf.numPages };
 }
 
 // Groups a page's text pieces into printed lines, in the PDF's own order

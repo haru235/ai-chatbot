@@ -5,6 +5,7 @@ import { getSignedInUser } from "@/app/api/auth";
 import { openai, supabase } from "@/app/api/clients";
 import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
 import { messageForUser } from "@/app/api/errors";
+import { recordQuestion } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
 import { takeQuota } from "@/app/api/usage";
 
@@ -55,8 +56,10 @@ export async function POST(req) {
   const question = history.at(-1)?.role === "user" ? history.pop() : { role: "user", content: query };
 
   return streamJsonLines(async (send) => {
+    let recording = null; // the stats write, finished before the response ends
     try {
       const documents = isSample ? SAMPLE_DOCUMENTS : await findNotes(user.uid, history, question.content);
+      if (!isSample) recording = recordQuestion(user.uid, question.content, documents);
       console.log("Chat request:", { history: history.length, sample: isSample, notes: documents.length, language });
       send({ type: "context", documents });
 
@@ -86,6 +89,8 @@ export async function POST(req) {
           ? "The assistant is busy or out of credit right now. Please try again later."
           : "The assistant couldn't answer right now. Please try again.",
       });
+    } finally {
+      await recording;
     }
   });
 }

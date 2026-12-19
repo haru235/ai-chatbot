@@ -11,9 +11,11 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - A preview of a website with the chat in a floating bubble, full screen on phones
 - A Stop button for long replies, a typing indicator, Copy on each reply, and scrolling that doesn't pull you down while you read
 - Teach it with notes, web pages and files (PDF, Word .docx, text, Markdown), then see, edit, refresh or delete them under "Knowledge"
+- Text recognition for scanned PDFs and photos of text (PNG, JPG, WebP)
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
 - "Last answer" shows what it found for each question
+- "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer
 - Replies in the language you write in, or one you pick
 - Chat history in Firestore, with Clear chat
 - Delete your account and everything saved for it from the account menu
@@ -97,6 +99,7 @@ Before you begin, ensure you have met the following requirements:
    - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
    - Then run [`supabase/usage-limits.sql`](supabase/usage-limits.sql). It keeps the daily usage counts behind the limits in [`app/limits.js`](app/limits.js); chat and adding context stop working until it exists.
    - Then run [`supabase/file-uploads.sql`](supabase/file-uploads.sql). It lets uploaded files be saved as knowledge.
+   - Then run [`supabase/chat-stats.sql`](supabase/chat-stats.sql). It keeps the questions behind the Stats tab; deleting an account fails until it exists.
 
 5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:

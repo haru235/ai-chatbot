@@ -27,6 +27,7 @@ import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
 import SitePreview from "./components/SitePreview";
 import SourcesPanel from "./components/SourcesPanel";
+import StatsPanel from "./components/StatsPanel";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
 
@@ -36,7 +37,7 @@ export default function Home() {
   const [accountMenu, setAccountMenu] = useState(null); // the element the account menu opens from
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState(null); // { text, error } while or after deleting the account
-  const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge" or "sources"
+  const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge", "sources" or "stats"
   const isPhone = useMediaQuery(darkTheme.breakpoints.down("sm"));
 
   // Bot setup: the saved one the chat uses, and the one being edited
@@ -46,10 +47,12 @@ export default function Home() {
   const [botNotice, setBotNotice] = useState(null); // { text, error }
   const [hasSavedBot, setHasSavedBot] = useState(false);
 
-  // The get-started list shows once the account's data has loaded, until
-  // every step is done or the owner hides it (remembered in this browser).
+  // The get-started list is for new accounts. Once the account's data has
+  // loaded, it's "shown" if the bot or its knowledge isn't set up yet, and
+  // "hidden" for good when every step is done or the owner closes it
+  // (remembered in this browser). Clearing the chat later doesn't bring it back.
   const [loaded, setLoaded] = useState({ bot: false, contexts: false, messages: false });
-  const [checklistHidden, setChecklistHidden] = useState(true);
+  const [checklistState, setChecklistState] = useState("undecided"); // "undecided", "shown" or "hidden"
 
   // Knowledge: the notes and web pages the user has added
   const [contexts, setContexts] = useState([]);
@@ -59,6 +62,7 @@ export default function Home() {
   const [knowledgeNotice, setKnowledgeNotice] = useState(null); // { text, error }
   const [editing, setEditing] = useState(null); // the note being edited
   const [deleting, setDeleting] = useState(null); // the context waiting for delete confirmation
+  const [noteStart, setNoteStart] = useState(null); // { text } to start a new note with, from the Stats tab
 
   // Chat: saved history for the user's bot; the sample's chat is kept only in this tab
   const [previewMode, setPreviewMode] = useState("mine"); // "mine" or "sample"
@@ -114,7 +118,7 @@ export default function Home() {
       setHasSavedBot(false);
       setLoaded({ bot: false, contexts: false, messages: false });
       if (!signedIn) return;
-      setChecklistHidden(localStorage.getItem(`checklist-hidden:${signedIn.uid}`) === "1");
+      setChecklistState(localStorage.getItem(`checklist-hidden:${signedIn.uid}`) === "1" ? "hidden" : "undecided");
 
       const history = query(collection(db, "messages"), where("userId", "==", signedIn.uid), orderBy("timestamp", "asc"));
       stopMessages = onSnapshot(history, (snapshot) => {
@@ -370,10 +374,14 @@ export default function Home() {
       },
     },
   ];
-  const showChecklist = !checklistHidden && loaded.bot && loaded.contexts && loaded.messages && !contextsError
-    && checklist.some((step) => !step.done);
+  const accountLoaded = loaded.bot && loaded.contexts && loaded.messages && !contextsError;
+  if (user && accountLoaded && checklistState === "undecided") {
+    setChecklistState(hasSavedBot && contexts.length > 0 ? "hidden" : "shown");
+  } else if (checklistState === "shown" && checklist.every((step) => step.done)) {
+    setChecklistState("hidden");
+  }
   const hideChecklist = () => {
-    setChecklistHidden(true);
+    setChecklistState("hidden");
     localStorage.setItem(`checklist-hidden:${user.uid}`, "1");
   };
 
@@ -489,10 +497,13 @@ export default function Home() {
                   bgcolor: "rgba(30, 30, 30, 0.6)",
                   borderRight: { md: "1px solid rgba(255, 255, 255, 0.1)" },
                 }}>
-                  {showChecklist && <GettingStarted steps={checklist} onHide={hideChecklist} />}
+                  {checklistState === "shown" && <GettingStarted steps={checklist} onHide={hideChecklist} />}
                   <Tabs
                     value={setupTab}
-                    onChange={(_, tab) => setSetupTab(tab)}
+                    onChange={(_, tab) => {
+                      setSetupTab(tab);
+                      setNoteStart(null);
+                    }}
                     variant="fullWidth"
                     textColor="inherit"
                     sx={{
@@ -500,7 +511,7 @@ export default function Home() {
                       minHeight: 40,
                       flexShrink: 0,
                       borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
-                      "& .MuiTab-root": { minHeight: 40, textTransform: "none", color: "#b3b3b3" },
+                      "& .MuiTab-root": { minHeight: 40, minWidth: 0, px: { xs: 0.5, sm: 2 }, textTransform: "none", color: "#b3b3b3" },
                       "& .Mui-selected": { color: "#b388ff" },
                       "& .MuiTabs-indicator": { bgcolor: "#7c4dff" },
                     }}
@@ -508,6 +519,7 @@ export default function Home() {
                     <Tab value="bot" label="Your bot" id="tab-bot" aria-controls="setup-panel" />
                     <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
                     <Tab value="sources" label="Last answer" id="tab-sources" aria-controls="setup-panel" />
+                    <Tab value="stats" label="Stats" id="tab-stats" aria-controls="setup-panel" />
                   </Tabs>
                   <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5 }}>
                     {setupTab === "bot" && (
@@ -533,9 +545,18 @@ export default function Home() {
                         onEdit={setEditing}
                         onRefresh={(context) => saveKnowledge("/api/addContext", { contextId: context.id }, "The web page was read again.")}
                         onDelete={setDeleting}
+                        noteStart={noteStart}
                       />
                     )}
                     {setupTab === "sources" && <SourcesPanel sources={sources} userId={user.uid} />}
+                    {setupTab === "stats" && (
+                      <StatsPanel
+                        onAddAnswer={(question) => {
+                          setNoteStart({ text: `Q: ${question}\nA: ` });
+                          setSetupTab("knowledge");
+                        }}
+                      />
+                    )}
                   </Box>
                 </Grid>
 

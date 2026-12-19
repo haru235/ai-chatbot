@@ -8,6 +8,7 @@ export const LIMITS = {
   noteChars: 20000, // longest note
   fileBytes: 4 * 1024 * 1024, // largest uploaded file (Vercel refuses request bodies over 4.5 MB)
   fileChars: 60000, // most text taken from one file (about 25 pages), so it fits in piecesPerContext
+  scanPages: 20, // pages of a scanned PDF whose text is read from the pictures
   replyChars: 20000, // longest saved reply (the Firestore rules allow 20,000)
   piecesPerContext: 200, // most searchable pieces one note, web page or file can make
   botNameChars: 40, // bot settings: name
