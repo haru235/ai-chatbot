@@ -26,7 +26,7 @@ import GettingStarted from "./components/GettingStarted";
 import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
 import SitePreview from "./components/SitePreview";
-import SourcesPanel from "./components/SourcesPanel";
+import SourcesDialog from "./components/SourcesDialog";
 import StatsPanel from "./components/StatsPanel";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
@@ -37,7 +37,7 @@ export default function Home() {
   const [accountMenu, setAccountMenu] = useState(null); // the element the account menu opens from
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState(null); // { text, error } while or after deleting the account
-  const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge", "sources" or "stats"
+  const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge" or "stats"
   const isPhone = useMediaQuery(darkTheme.breakpoints.down("sm"));
 
   // Bot setup: the saved one the chat uses, and the one being edited
@@ -73,7 +73,8 @@ export default function Home() {
   const [chatBusy, setChatBusy] = useState(false);
   const [streamingReply, setStreamingReply] = useState(null); // the reply as it streams in, before it's saved
   const [chatError, setChatError] = useState("");
-  const [sources, setSources] = useState([]); // what the last answer was based on
+  const [sources, setSources] = useState({}); // what each reply was based on, by message id; kept until the page reloads
+  const [viewedReply, setViewedReply] = useState(null); // id of the reply whose sources are open
   const [language, setLanguage] = useState(SAME_AS_MESSAGE);
   const [confirmClear, setConfirmClear] = useState(false);
   const replyControl = useRef(null); // stops the reply that's coming in
@@ -108,7 +109,8 @@ export default function Home() {
       setChatOpen(false);
       setPreviewMode("mine");
       setSampleMessages([]);
-      setSources([]);
+      setSources({});
+      setViewedReply(null);
       setBotNotice(null);
       setKnowledgeNotice(null);
       setSavedBot(DEFAULT_BOT);
@@ -227,7 +229,6 @@ export default function Home() {
     if (!mode) return; // clicking the selected button again
     setPreviewMode(mode);
     setChatError("");
-    setSources([]);
   };
 
   // Sends a message and streams the reply. The reply shows as it arrives and
@@ -249,6 +250,7 @@ export default function Home() {
     setChatError("");
     const control = new AbortController();
     replyControl.current = control;
+    const replyRef = doc(collection(db, "messages")); // the reply's id, known before it's saved
     let reply = "";
     try {
       const userMessage = { userId: user.uid, role: "user", content: text, timestamp: new Date() };
@@ -265,7 +267,7 @@ export default function Home() {
         language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the visitor's language
       }, (data) => {
         if (data.type === "context") {
-          setSources(data.documents);
+          setSources((byReply) => ({ ...byReply, [replyRef.id]: data.documents }));
         } else if (data.type === "content") {
           reply += data.content;
           setStreamingReply(reply);
@@ -285,11 +287,11 @@ export default function Home() {
     } finally {
       replyControl.current = null;
       if (reply && sample) {
-        setSampleMessages((list) => [...list, { role: "assistant", content: reply }]);
+        setSampleMessages((list) => [...list, { id: replyRef.id, role: "assistant", content: reply }]);
       } else if (reply) {
         // Firestore shows the saved reply right away, so the streaming copy
         // can go at the same time.
-        addDoc(collection(db, "messages"), {
+        setDoc(replyRef, {
           userId: user.uid,
           role: "assistant",
           content: reply.slice(0, LIMITS.replyChars),
@@ -319,7 +321,6 @@ export default function Home() {
   const handleClearChat = async () => {
     setConfirmClear(false);
     setChatError("");
-    setSources([]);
     if (isSample) return setSampleMessages([]);
     try {
       await deleteChatHistory(user.uid);
@@ -518,7 +519,6 @@ export default function Home() {
                   >
                     <Tab value="bot" label="Your bot" id="tab-bot" aria-controls="setup-panel" />
                     <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
-                    <Tab value="sources" label="Last answer" id="tab-sources" aria-controls="setup-panel" />
                     <Tab value="stats" label="Stats" id="tab-stats" aria-controls="setup-panel" />
                   </Tabs>
                   <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5 }}>
@@ -548,7 +548,6 @@ export default function Home() {
                         noteStart={noteStart}
                       />
                     )}
-                    {setupTab === "sources" && <SourcesPanel sources={sources} userId={user.uid} />}
                     {setupTab === "stats" && (
                       <StatsPanel
                         onAddAnswer={(question) => {
@@ -593,6 +592,8 @@ export default function Home() {
                     <ChatWindow
                       bot={activeBot}
                       messages={activeMessages}
+                      hasSources={(id) => Boolean(sources[id])}
+                      onShowSources={setViewedReply}
                       streamingReply={streamingReply}
                       error={chatError}
                       isLoading={chatBusy}
@@ -610,6 +611,10 @@ export default function Home() {
             )}
           </Grid>
         </Paper>
+
+        {viewedReply && sources[viewedReply] && (
+          <SourcesDialog sources={sources[viewedReply]} userId={user?.uid} onClose={() => setViewedReply(null)} />
+        )}
 
         {editing && (
           <EditNoteDialog

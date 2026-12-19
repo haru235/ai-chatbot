@@ -14,7 +14,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - Text recognition for scanned PDFs and photos of text (PNG, JPG, WebP)
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
-- "Last answer" shows what it found for each question
+- "Why this answer?" under a reply shows what it found in its knowledge
 - "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer
 - Replies in the language you write in, or one you pick
 - Chat history in Firestore, with Clear chat
@@ -134,7 +134,7 @@ Before you begin, ensure you have met the following requirements:
 1. Sign in using your Google account
 2. Under "Your bot", set its name, greeting, who it is and what it does when it doesn't know, or click "Try a sample"
 3. Under "Knowledge", add notes, web pages or files it should answer from
-4. Click the chat bubble in the preview and ask it questions. "Last answer" shows what it found
+4. Click the chat bubble in the preview and ask it questions. "Why this answer?" under a reply shows what it found
 5. Start over with Clear chat in the chat window
 
 ## Contributing

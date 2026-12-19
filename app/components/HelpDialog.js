@@ -13,7 +13,7 @@ export default function HelpDialog({ open, onClose }) {
           <li>Say what it should do when it doesn&apos;t know an answer, such as pointing visitors to your email.</li>
           <li>Under &quot;Knowledge&quot;, add notes, web pages or files (PDF, Word, text, or a photo or scan of text) it should answer from. Edit or delete them any time.</li>
           <li>Click the chat bubble in the preview and talk to it like a visitor would.</li>
-          <li>&quot;Last answer&quot; shows what it found in its knowledge for your last question.</li>
+          <li>&quot;Why this answer?&quot; under a reply shows what it found in its knowledge. &quot;Stats&quot; shows which questions it couldn&apos;t cover.</li>
         </Typography>
         <Typography variant="body2" sx={{ color: "#e1bee7", mt: 2 }}>
           Each account can send {LIMITS.messagesPerDay} messages and add or edit {LIMITS.additionsPerDay} notes, web pages or files a day.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Box, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
 import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, SmartToy, Stop } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
@@ -89,7 +89,7 @@ function CopyButton({ text }) {
 // there, because the blurred panel around the preview would otherwise hold
 // the full-screen window.
 export default function ChatWindow({
-  bot, messages, streamingReply, error, isLoading, isPhone,
+  bot, messages, hasSources, onShowSources, streamingReply, error, isLoading, isPhone,
   draft, onDraftChange, onSend, onStop, onClear, onClose,
 }) {
   // The list and message box, once they're on the page. On phones the window
@@ -223,9 +223,21 @@ export default function ChatWindow({
                   : <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>}
               </Paper>
               {msg.role === "assistant" && !msg.greeting && !msg.streaming && (
-                // Always shown on touch screens, which can't hover
-                <Box className="copy" sx={{ opacity: { xs: 1, sm: 0 }, transition: "opacity 0.15s", mt: 0.25 }}>
-                  <CopyButton text={msg.content} />
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}>
+                  {/* For the owner trying the bot; replies from before the page loaded don't have it */}
+                  {hasSources(msg.id) && (
+                    <Button
+                      size="small"
+                      onClick={() => onShowSources(msg.id)}
+                      sx={{ textTransform: "none", fontSize: 12, color: "#b3b3b3", px: 0.75, py: 0.25, minWidth: 0 }}
+                    >
+                      Why this answer?
+                    </Button>
+                  )}
+                  {/* Always shown on touch screens, which can't hover */}
+                  <Box className="copy" sx={{ opacity: { xs: 1, sm: 0 }, transition: "opacity 0.15s" }}>
+                    <CopyButton text={msg.content} />
+                  </Box>
                 </Box>
               )}
             </Box>
