@@ -107,9 +107,6 @@ export default function ChatWindow({
     ...(streamingReply !== null ? [{ role: "assistant", content: streamingReply, streaming: true }] : []),
   ];
 
-  const scrollToEnd = (behavior = "smooth") => {
-    if (list) list.scrollTo({ top: list.scrollHeight, behavior });
-  };
   const handleScroll = () => {
     atBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     setShowJump(!atBottom.current);
@@ -250,7 +247,7 @@ export default function ChatWindow({
           <Box sx={{ position: "relative", height: 0 }}>
             <Fab
               size="small"
-              onClick={() => scrollToEnd()}
+              onClick={() => list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" })}
               aria-label="Jump to the latest message"
               sx={{ position: "absolute", right: 12, bottom: 8, bgcolor: "#333", color: "white", "&:hover": { bgcolor: "#444" } }}
             >

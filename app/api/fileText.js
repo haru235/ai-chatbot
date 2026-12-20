@@ -8,7 +8,7 @@ import { LIMITS } from "@/app/limits";
 
 // The kinds of file that can be uploaded, by extension. Old .doc files use a
 // different format that can't be read, so they're asked for as .docx.
-export const FILE_TYPES = {
+const FILE_TYPES = {
   pdf: "PDF",
   docx: "Word document",
   txt: "text file",

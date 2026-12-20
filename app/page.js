@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Divider, Grid, IconButton, ListItemIcon, Menu, MenuItem, Paper, Tab, Tabs, ThemeProvider, ToggleButton,
-  ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
+  Alert, Box, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  useMediaQuery,
 } from "@mui/material";
-import { ArrowDropDown, DeleteForeverOutlined, Info, Login, Logout } from "@mui/icons-material";
+import { Info } from "@mui/icons-material";
 import {
   GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
 } from "firebase/auth";
@@ -13,11 +13,12 @@ import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where,
   writeBatch,
 } from "firebase/firestore";
-import { auth, authedFetch, db, postStream } from "./firebase";
+import { auth, db, fetchJson, postStream } from "./firebase";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
 import { LIMITS } from "./limits";
 import { SAME_AS_MESSAGE } from "./languages";
-import { darkTheme, mutedText, purpleButtonSx } from "./theme";
+import { darkTheme, mutedText } from "./theme";
+import AccountMenu from "./components/AccountMenu";
 import BotSettings from "./components/BotSettings";
 import ChatWindow from "./components/ChatWindow";
 import ConfirmDialog from "./components/ConfirmDialog";
@@ -25,9 +26,11 @@ import EditNoteDialog from "./components/EditNoteDialog";
 import GettingStarted from "./components/GettingStarted";
 import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
+import PageLoading from "./components/PageLoading";
 import SitePreview from "./components/SitePreview";
 import SourcesDialog from "./components/SourcesDialog";
 import StatsPanel from "./components/StatsPanel";
+import Welcome from "./components/Welcome";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
 
@@ -35,8 +38,6 @@ export default function Home() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false); // whether Firebase has said if someone is signed in
   const [helpOpen, setHelpOpen] = useState(false);
-  const [accountMenu, setAccountMenu] = useState(null); // the element the account menu opens from
-  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState(null); // { text, error } while or after deleting the account
   const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge" or "stats"
   const isPhone = useMediaQuery(darkTheme.breakpoints.down("sm"));
@@ -86,10 +87,8 @@ export default function Home() {
 
   const loadContexts = useCallback(async () => {
     try {
-      const response = await authedFetch("/api/contexts");
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || `Something went wrong (error ${response.status}).`);
-      setContexts(data.contexts);
+      const { contexts: list } = await fetchJson("/api/contexts");
+      setContexts(list);
       setContextsError("");
     } catch (error) {
       console.error("Error loading knowledge:", error);
@@ -214,11 +213,7 @@ export default function Home() {
     setDeleting(null);
     setKnowledgeNotice(null);
     try {
-      const response = await authedFetch(`/api/contexts?id=${encodeURIComponent(context.id)}`, { method: "DELETE" });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || `Something went wrong (error ${response.status}).`);
-      }
+      await fetchJson(`/api/contexts?id=${encodeURIComponent(context.id)}`, { method: "DELETE" });
       setContexts((list) => list.filter((c) => c.id !== context.id));
     } catch (error) {
       console.error("Error deleting knowledge:", error);
@@ -339,7 +334,6 @@ export default function Home() {
   // deletes the knowledge, the page deletes the chat and bot setup, and last
   // the sign-in itself, which signs the user out.
   const handleDeleteAccount = async () => {
-    setConfirmDeleteAccount(false);
     const current = auth.currentUser;
     try {
       await reauthenticateWithPopup(current, new GoogleAuthProvider());
@@ -350,11 +344,7 @@ export default function Home() {
     }
     setAccountStatus({ text: "Deleting your account…" });
     try {
-      const response = await authedFetch("/api/account", { method: "DELETE" });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || `Something went wrong (error ${response.status}).`);
-      }
+      await fetchJson("/api/account", { method: "DELETE" });
       await deleteChatHistory(current.uid);
       await deleteDoc(doc(db, "bots", current.uid));
       localStorage.removeItem(`checklist-hidden:${current.uid}`);
@@ -420,42 +410,7 @@ export default function Home() {
                     </IconButton>
                   </Tooltip>
                 </Box>
-                {user && (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Button
-                      onClick={(e) => setAccountMenu(e.currentTarget)}
-                      endIcon={<ArrowDropDown />}
-                      aria-haspopup="menu"
-                      aria-expanded={Boolean(accountMenu)}
-                      sx={{ bgcolor: "rgba(156, 39, 176, 0.2)", color: "white", borderRadius: 4, textTransform: "none", px: 1.5 }}
-                    >
-                      Hello, {user.displayName}
-                    </Button>
-                    {/* Everything about the account in one place */}
-                    <Menu anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>
-                      <MenuItem
-                        onClick={() => {
-                          setAccountMenu(null);
-                          signOutUser();
-                        }}
-                      >
-                        <ListItemIcon><Logout fontSize="small" /></ListItemIcon>
-                        Sign out
-                      </MenuItem>
-                      <Divider />
-                      <MenuItem
-                        onClick={() => {
-                          setAccountMenu(null);
-                          setConfirmDeleteAccount(true);
-                        }}
-                        sx={{ color: "#ff8a80" }}
-                      >
-                        <ListItemIcon><DeleteForeverOutlined fontSize="small" sx={{ color: "#ff8a80" }} /></ListItemIcon>
-                        Delete my account…
-                      </MenuItem>
-                    </Menu>
-                  </Box>
-                )}
+                {user && <AccountMenu name={user.displayName} onSignOut={signOutUser} onDeleteAccount={handleDeleteAccount} />}
               </Box>
             </Grid>
 
@@ -472,38 +427,10 @@ export default function Home() {
 
             {!authChecked || (user && !loaded.bot) ? (
               // Until it's known who is signed in and their bot has loaded, so
-              // the sign-in button and default settings don't flash first. The
-              // circle only appears if that takes a moment.
-              <Grid size={12} sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: "80vh" }}>
-                <CircularProgress
-                  aria-label="Loading"
-                  sx={{
-                    color: "#b388ff",
-                    opacity: 0,
-                    animation: "show-loading 0.2s ease-out 0.4s forwards",
-                    "@keyframes show-loading": { to: { opacity: 1 } },
-                  }}
-                />
-              </Grid>
+              // the sign-in button and default settings don't flash first
+              <Grid size={12}><PageLoading /></Grid>
             ) : !user ? (
-              <Grid size={12} sx={{
-                p: 3,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                height: "80vh",
-                background: "linear-gradient(135deg, rgba(156, 39, 176, 0.1) 0%, rgba(124, 77, 255, 0.1) 100%)",
-              }}>
-                <Typography variant="h6" gutterBottom sx={{ color: "#b388ff" }}>Welcome to ConvoCraft</Typography>
-                <Typography variant="body1" gutterBottom sx={{ textAlign: "center", maxWidth: 600, mb: 3, color: "#e1bee7" }}>
-                  Build a support chatbot for a website. Tell it who it is, teach it with your notes and web pages,
-                  and try it in a live preview, the way your visitors would.
-                </Typography>
-                <Button variant="contained" onClick={signIn} startIcon={<Login />} size="large" sx={purpleButtonSx}>
-                  Sign In with Google
-                </Button>
-              </Grid>
+              <Grid size={12}><Welcome onSignIn={signIn} /></Grid>
             ) : (
               <>
                 {/* Setup panel */}
@@ -667,18 +594,6 @@ export default function Home() {
         >
           &quot;{deleting?.kind === "url" ? deleting?.source : deleting?.title}&quot; will be removed, and the chatbot
           won&apos;t use it anymore. This can&apos;t be undone.
-        </ConfirmDialog>
-
-        <ConfirmDialog
-          open={confirmDeleteAccount}
-          title="Delete your account?"
-          confirmLabel="Delete account"
-          danger
-          onConfirm={handleDeleteAccount}
-          onCancel={() => setConfirmDeleteAccount(false)}
-        >
-          Your bot setup, everything in its knowledge, your chat history and your ConvoCraft sign-in will be deleted.
-          Google will ask you to confirm it&apos;s you first. This can&apos;t be undone.
         </ConfirmDialog>
 
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

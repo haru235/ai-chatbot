@@ -1,5 +1,5 @@
 import { openai } from "@/app/api/clients";
-import { UserError } from "@/app/api/errors";
+import { UserError, isOutOfCredit } from "@/app/api/errors";
 
 // Text recognition for scanned PDFs and photos of text: the file goes to an
 // OpenAI model that can see, which copies out its text as Markdown. The
@@ -39,8 +39,7 @@ export async function recognizeText(bytes, mimeType, name) {
     });
   } catch (error) {
     console.error("Text recognition failed:", error);
-    const outOfCredit = error?.status === 429 || error?.code === "insufficient_quota";
-    throw new UserError(outOfCredit
+    throw new UserError(isOutOfCredit(error)
       ? "Reading the text in that file isn't available right now. Please try again later."
       : "The text in that file couldn't be read. Please try again, or try a clearer copy.");
   }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Box, Button, CircularProgress, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import { Add, Refresh } from "@mui/icons-material";
-import { authedFetch } from "@/app/firebase";
+import { fetchJson } from "@/app/firebase";
 import { cardSx, errorText, mutedText } from "@/app/theme";
 
 const CHART_DAYS = 14;
@@ -37,8 +37,8 @@ function questionsPerDay(questions) {
   return days;
 }
 
-// Questions the bot's knowledge didn't answer, with the same question asked twice counted
-// once, most asked first
+// Questions the bot's knowledge didn't answer, with the same question asked
+// twice counted once, most asked first
 function uncoveredQuestions(questions) {
   const groups = new Map();
   for (const q of questions) {
@@ -131,10 +131,7 @@ export default function StatsPanel({ onAddAnswer }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await authedFetch("/api/stats");
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || `Something went wrong (error ${response.status}).`);
-      setData(body);
+      setData(await fetchJson("/api/stats"));
       setError("");
     } catch (loadError) {
       console.error("Error loading stats:", loadError);

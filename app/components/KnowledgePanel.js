@@ -22,7 +22,11 @@ export default function KnowledgePanel({
 }) {
   const [mode, setMode] = useState("text"); // "text", "url" or "file"
   const [input, setInput] = useState(noteStart?.text || "");
+  const [file, setFile] = useState(null);
+  const [inputError, setInputError] = useState("");
+  const fileInput = useRef(null);
   const noteBox = useRef(null);
+
   // Put the cursor after the started text, ready to type the answer
   useEffect(() => {
     const box = noteBox.current;
@@ -30,9 +34,6 @@ export default function KnowledgePanel({
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
   }, [noteStart]);
-  const [file, setFile] = useState(null);
-  const [inputError, setInputError] = useState("");
-  const fileInput = useRef(null);
 
   const switchMode = (next) => {
     if (!next) return;

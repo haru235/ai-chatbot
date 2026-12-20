@@ -29,7 +29,7 @@ function splitLongSentence(sentence, maxSize) {
 
 // Splits text into pieces of at most maxSize characters, never inside a
 // sentence unless the sentence alone is too long.
-export function splitIntoPieces(text, maxSize = MAX_PIECE, overlap = OVERLAP) {
+function splitIntoPieces(text, maxSize = MAX_PIECE, overlap = OVERLAP) {
   // Units in reading order, each remembering what separated it from the one before
   const units = [];
   for (const line of text.split(/\r?\n/)) {
@@ -75,7 +75,7 @@ function isHeading(line, nextLine) {
 
 // Breaks a typed note into a title and sections. The first line is the
 // note's title when the note has more than one line.
-export function sectionsFromNote(text) {
+function sectionsFromNote(text) {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) return { title: null, sections: [{ heading: null, text: lines.join("\n") }] };
 

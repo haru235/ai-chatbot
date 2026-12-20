@@ -4,7 +4,7 @@ import { LIMITS } from "@/app/limits";
 import { getSignedInUser } from "@/app/api/auth";
 import { openai, supabase } from "@/app/api/clients";
 import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
-import { messageForUser } from "@/app/api/errors";
+import { isOutOfCredit, messageForUser } from "@/app/api/errors";
 import { recordQuestion } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
 import { takeQuota } from "@/app/api/usage";
@@ -91,10 +91,9 @@ export async function POST(req) {
     } catch (error) {
       if (req.signal.aborted) return; // stopped by the visitor: nobody is listening
       console.error("Error answering a chat message:", error);
-      const outOfCredit = error?.status === 429 || error?.code === "insufficient_quota";
       send({
         type: "error",
-        error: outOfCredit
+        error: isOutOfCredit(error)
           ? "The assistant is busy or out of credit right now. Please try again later."
           : "The assistant couldn't answer right now. Please try again.",
       });

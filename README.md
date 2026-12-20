@@ -26,8 +26,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 
 Before you begin, ensure you have met the following requirements:
 
-- Node.js 18.17 or later
-- npm or yarn
+- Node.js 24 and npm
 - A Firebase and Supabase account and project
 - An OpenAI API key
 
@@ -132,10 +131,11 @@ Before you begin, ensure you have met the following requirements:
 ## Usage
 
 1. Sign in using your Google account
-2. Under "Your bot", set its name, greeting, who it is and what it does when it doesn't know, or click "Try a sample"
+2. Under "Your bot", set its name, greeting, who it is and what it does when it doesn't know. To see an example first, switch the preview to "Sample: coffee shop"
 3. Under "Knowledge", add notes, web pages or files it should answer from
 4. Click the chat bubble in the preview and ask it questions. "Why this answer?" under a reply shows what it found
-5. Start over with Clear chat in the chat window
+5. Look at "Stats" for questions it couldn't answer, and add notes that do
+6. Start over with Clear chat in the chat window
 
 ## Contributing
 

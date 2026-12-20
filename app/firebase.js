@@ -18,12 +18,26 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 
 // fetch() with the signed-in user's token, which the API routes require
-export async function authedFetch(url, options = {}) {
+async function authedFetch(url, options = {}) {
   const token = await auth.currentUser?.getIdToken();
   return fetch(url, {
     ...options,
     headers: { ...options.headers, Authorization: `Bearer ${token}` },
   });
+}
+
+// The server's reason for refusing a request, as an error to throw
+async function refusal(response) {
+  const data = await response.json().catch(() => ({}));
+  return new Error(data.error || `Something went wrong (error ${response.status}).`);
+}
+
+// Calls an API route and returns its JSON. Throws with the server's message if
+// it refuses.
+export async function fetchJson(url, options) {
+  const response = await authedFetch(url, options);
+  if (!response.ok) throw await refusal(response);
+  return response.json();
 }
 
 // Posts to an API route (JSON, or a FormData upload) and reads its streamed
@@ -33,10 +47,7 @@ export async function postStream(url, body, onLine, { signal } = {}) {
   const response = await authedFetch(url, body instanceof FormData
     ? { method: "POST", body, signal }
     : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || `Something went wrong (error ${response.status}).`);
-  }
+  if (!response.ok) throw await refusal(response);
   await readJsonLines(response, onLine);
 }
 

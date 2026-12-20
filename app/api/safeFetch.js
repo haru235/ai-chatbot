@@ -31,7 +31,7 @@ const blocked = new net.BlockList();
 ].forEach(([address, prefix]) => blocked.addSubnet(address, prefix, "ipv6"));
 
 // True for an IP address on the public internet.
-export function isPublicAddress(address) {
+function isPublicAddress(address) {
   const family = net.isIP(address);
   if (!family) return false;
   return !blocked.check(address, family === 4 ? "ipv4" : "ipv6");

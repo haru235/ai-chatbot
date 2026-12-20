@@ -5,9 +5,8 @@ import { supabase } from "@/app/api/clients";
 // DELETE: deletes everything the server keeps for the signed-in user: their
 // knowledge (contexts, and the searchable pieces that cascade with them, plus
 // any older pieces saved before contexts existed), their daily usage counts and
-// their question stats.
-// The page deletes the chat history, bot setup and sign-in itself, since
-// those live in Firebase.
+// their question stats. The page deletes the chat history, bot setup and
+// sign-in itself, since those live in Firebase.
 export async function DELETE(req) {
   const user = await getSignedInUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
