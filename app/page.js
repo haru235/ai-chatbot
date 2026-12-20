@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Divider, Grid, IconButton, ListItemIcon, Menu, MenuItem, Paper, Tab, Tabs, ThemeProvider, ToggleButton,
+  Alert, Box, Button, CircularProgress, Divider, Grid, IconButton, ListItemIcon, Menu, MenuItem, Paper, Tab, Tabs, ThemeProvider, ToggleButton,
   ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from "@mui/material";
 import { ArrowDropDown, DeleteForeverOutlined, Info, Login, Logout } from "@mui/icons-material";
@@ -33,6 +33,7 @@ const panelHeight = { md: "calc(100vh - 140px)" };
 
 export default function Home() {
   const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false); // whether Firebase has said if someone is signed in
   const [helpOpen, setHelpOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState(null); // the element the account menu opens from
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
@@ -106,6 +107,7 @@ export default function Home() {
       stopMessages?.();
       stopMessages = null;
       setUser(signedIn);
+      setAuthChecked(true);
       setChatOpen(false);
       setPreviewMode("mine");
       setSampleMessages([]);
@@ -468,7 +470,22 @@ export default function Home() {
               </Grid>
             )}
 
-            {!user ? (
+            {!authChecked || (user && !loaded.bot) ? (
+              // Until it's known who is signed in and their bot has loaded, so
+              // the sign-in button and default settings don't flash first. The
+              // circle only appears if that takes a moment.
+              <Grid size={12} sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: "80vh" }}>
+                <CircularProgress
+                  aria-label="Loading"
+                  sx={{
+                    color: "#b388ff",
+                    opacity: 0,
+                    animation: "show-loading 0.2s ease-out 0.4s forwards",
+                    "@keyframes show-loading": { to: { opacity: 1 } },
+                  }}
+                />
+              </Grid>
+            ) : !user ? (
               <Grid size={12} sx={{
                 p: 3,
                 display: "flex",
