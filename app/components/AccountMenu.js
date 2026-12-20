@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Divider, ListItemIcon, Menu, MenuItem } from "@mui/material";
+import { Box, Button, Divider, ListItemIcon, Menu, MenuItem } from "@mui/material";
 import { ArrowDropDown, DeleteForeverOutlined, Logout } from "@mui/icons-material";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -22,9 +22,11 @@ export default function AccountMenu({ name, onSignOut, onDeleteAccount }) {
         endIcon={<ArrowDropDown />}
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
-        sx={{ bgcolor: "rgba(156, 39, 176, 0.2)", color: "white", borderRadius: 4, textTransform: "none", px: 1.5 }}
+        sx={{ bgcolor: "rgba(156, 39, 176, 0.2)", color: "white", borderRadius: 4, px: 1.5 }}
       >
-        Hello, {name}
+        {/* Just the name on phones, so it fits beside the title */}
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, whiteSpace: "pre" }}>Hello, </Box>
+        <Box component="span" sx={{ maxWidth: { xs: 130, sm: 260 }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</Box>
       </Button>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
         <MenuItem onClick={choose(onSignOut)}>

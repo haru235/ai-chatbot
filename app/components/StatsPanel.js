@@ -185,7 +185,7 @@ export default function StatsPanel({ onAddAnswer }) {
             <Typography variant="subtitle2" component="h3" sx={{ color: "#b388ff", flexGrow: 1 }}>
               Questions per day
             </Typography>
-            <Button size="small" onClick={() => setAsTable((t) => !t)} sx={{ textTransform: "none", color: "#b388ff", p: 0, minWidth: 0 }}>
+            <Button size="small" onClick={() => setAsTable((t) => !t)} sx={{ color: "#b388ff", p: 0, minWidth: 0 }}>
               {asTable ? "Show as a chart" : "Show as a table"}
             </Button>
           </Box>
@@ -213,7 +213,7 @@ export default function StatsPanel({ onAddAnswer }) {
                     size="small"
                     startIcon={<Add />}
                     onClick={() => onAddAnswer(item.question)}
-                    sx={{ flexShrink: 0, textTransform: "none", color: "#b388ff" }}
+                    sx={{ flexShrink: 0, color: "#b388ff" }}
                   >
                     Add an answer
                   </Button>

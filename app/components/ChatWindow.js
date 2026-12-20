@@ -240,7 +240,7 @@ export default function ChatWindow({
                     <Button
                       size="small"
                       onClick={() => onShowSources(msg.id)}
-                      sx={{ textTransform: "none", fontSize: 12, color: "#b3b3b3", px: 0.75, py: 0.25, minWidth: 0 }}
+                      sx={{ fontSize: 12, color: "#b3b3b3", px: 0.75, py: 0.25, minWidth: 0 }}
                     >
                       Why this answer?
                     </Button>
@@ -263,7 +263,6 @@ export default function ChatWindow({
                   variant="outlined"
                   onClick={() => onSend(question)}
                   sx={{
-                    textTransform: "none",
                     textAlign: "left",
                     overflowWrap: "anywhere",
                     maxWidth: "85%",

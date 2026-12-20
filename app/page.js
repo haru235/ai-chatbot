@@ -5,7 +5,7 @@ import {
   Alert, Box, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   useMediaQuery,
 } from "@mui/material";
-import { Info } from "@mui/icons-material";
+import { HelpOutlined } from "@mui/icons-material";
 import {
   GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
 } from "firebase/auth";
@@ -16,7 +16,7 @@ import {
 import { auth, db, fetchJson, postStream } from "./firebase";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
 import { LIMITS } from "./limits";
-import { darkTheme, mutedText } from "./theme";
+import { darkTheme, mutedText, toggleSx } from "./theme";
 import AccountMenu from "./components/AccountMenu";
 import BotSettings from "./components/BotSettings";
 import ChatWindow from "./components/ChatWindow";
@@ -384,16 +384,15 @@ export default function Home() {
         display: "flex",
         minHeight: "100vh",
         p: { xs: 1, sm: 3 },
-        background: "linear-gradient(45deg, #121212 30%, #1a237e 90%)",
-        boxShadow: "inset 0 0 100px rgba(156, 39, 176, 0.3)",
+        background: "radial-gradient(circle at 85% 0%, rgba(124, 77, 255, 0.22), transparent 55%), #131118",
       }}>
         <Paper elevation={3} sx={{
           m: "auto",
           width: "100%",
           maxWidth: 1300,
-          overflow: "hidden",
-          bgcolor: "rgba(30, 30, 30, 0.8)",
-          backdropFilter: "blur(10px)",
+          overflow: "clip", // rounds the corners without stopping the Save bar from sticking to the screen
+          bgcolor: "#211f28",
+          backgroundImage: "none",
           border: "1px solid rgba(255, 255, 255, 0.1)",
           borderRadius: "15px",
         }}>
@@ -402,10 +401,10 @@ export default function Home() {
             <Grid size={12} sx={{ p: 2, borderBottom: 1, borderColor: "rgba(255, 255, 255, 0.1)" }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
                 <Box sx={{ display: "flex", alignItems: "center" }}>
-                  <Typography variant="h5" component="h1" sx={{ color: "#b388ff" }}>ConvoCraft</Typography>
+                  <Typography variant="h5" component="h1" sx={{ color: "#b388ff", fontWeight: 700, letterSpacing: "-0.01em", mr: 0.5 }}>ConvoCraft</Typography>
                   <Tooltip title="How to use">
-                    <IconButton onClick={() => setHelpOpen(true)} color="secondary" aria-label="How to use">
-                      <Info />
+                    <IconButton onClick={() => setHelpOpen(true)} size="small" aria-label="How to use" sx={mutedText}>
+                      <HelpOutlined fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 </Box>
@@ -434,12 +433,12 @@ export default function Home() {
               <>
                 {/* Setup panel */}
                 <Grid size={{ xs: 12, md: 5 }} sx={{
-                  p: 3,
+                  p: { xs: 2, sm: 3 },
                   display: "flex",
                   flexDirection: "column",
                   height: panelHeight,
                   minHeight: { md: 560 },
-                  bgcolor: "rgba(30, 30, 30, 0.6)",
+                  bgcolor: "#1a1920",
                   borderRight: { md: "1px solid rgba(255, 255, 255, 0.1)" },
                 }}>
                   {checklistState === "shown" && <GettingStarted steps={checklist} onHide={hideChecklist} />}
@@ -456,7 +455,7 @@ export default function Home() {
                       minHeight: 40,
                       flexShrink: 0,
                       borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
-                      "& .MuiTab-root": { minHeight: 40, minWidth: 0, px: { xs: 0.5, sm: 2 }, textTransform: "none", color: "#b3b3b3" },
+                      "& .MuiTab-root": { flex: "1 1 auto", minHeight: 40, minWidth: 0, px: 1, whiteSpace: "nowrap", color: "#b3b3b3", opacity: 1 },
                       "& .Mui-selected": { color: "#b388ff" },
                       "& .MuiTabs-indicator": { bgcolor: "#7c4dff" },
                     }}
@@ -465,7 +464,7 @@ export default function Home() {
                     <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
                     <Tab value="stats" label="Stats" id="tab-stats" aria-controls="setup-panel" />
                   </Tabs>
-                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5 }}>
+                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: { md: "auto" }, pr: { md: 0.5 } }}>
                     {setupTab === "bot" && (
                       <BotSettings
                         form={botForm}
@@ -517,10 +516,7 @@ export default function Home() {
                       onChange={(_, mode) => switchPreview(mode)}
                       disabled={chatBusy}
                       aria-label="Which bot the preview shows"
-                      sx={{
-                        "& .MuiToggleButton-root": { textTransform: "none", px: 1.5, color: "#b3b3b3", borderColor: "rgba(179, 136, 255, 0.4)" },
-                        "& .Mui-selected": { color: "white !important", bgcolor: "rgba(124, 77, 255, 0.45) !important" },
-                      }}
+                      sx={toggleSx}
                     >
                       <ToggleButton value="mine">Your bot</ToggleButton>
                       <ToggleButton value="sample">Sample: coffee shop</ToggleButton>

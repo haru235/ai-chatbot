@@ -50,7 +50,7 @@ export default function LookSettings({ form, onChange }) {
     onChange({ ...form, starters: STARTER_EXAMPLES.map((_, i) => (i === index ? text : form.starters[i] || "")) });
 
   return (
-    <Box component="section" aria-labelledby="look-heading" sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box component="section" aria-labelledby="look-heading" sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2, borderTop: "1px solid rgba(255, 255, 255, 0.1)" }}>
       <Box>
         <Typography id="look-heading" variant="subtitle2" component="h2" sx={{ color: "#b388ff" }}>Look</Typography>
         <Typography variant="caption" sx={mutedText}>The preview shows changes right away. Save to keep them.</Typography>
@@ -81,11 +81,11 @@ export default function LookSettings({ form, onChange }) {
       <Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
           <BotAvatar bot={form} size={40} />
-          <Button size="small" startIcon={<UploadFile />} onClick={() => logoInput.current.click()} sx={{ textTransform: "none", color: "#b388ff" }}>
+          <Button size="small" startIcon={<UploadFile />} onClick={() => logoInput.current.click()} sx={{ color: "#b388ff" }}>
             {form.logo ? "Change logo" : "Add a logo or photo"}
           </Button>
           {form.logo && (
-            <Button size="small" onClick={() => onChange({ ...form, logo: "" })} sx={{ ...mutedText, textTransform: "none" }}>
+            <Button size="small" onClick={() => onChange({ ...form, logo: "" })} sx={mutedText}>
               Remove
             </Button>
           )}

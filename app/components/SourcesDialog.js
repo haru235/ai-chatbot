@@ -46,7 +46,7 @@ export default function SourcesDialog({ sources, userId, onClose }) {
                   size="small"
                   aria-expanded={isOpen}
                   onClick={() => setExpanded((open) => (isOpen ? open.filter((i) => i !== index) : [...open, index]))}
-                  sx={{ mt: 0.5, p: 0, minWidth: 0, textTransform: "none", color: "#b388ff" }}
+                  sx={{ mt: 0.5, p: 0, minWidth: 0, color: "#b388ff" }}
                 >
                   {isOpen ? "Show less" : "Show more"}
                 </Button>

@@ -8,6 +8,13 @@ export const darkTheme = createTheme({
     background: { default: "#121212", paper: "#1E1E1E" },
     text: { primary: "#ffffff", secondary: "#b3b3b3" },
   },
+  typography: { fontFamily: "inherit" }, // the page's font, set in layout.js
+  components: {
+    MuiButton: { styleOverrides: { root: { textTransform: "none", borderRadius: 8 } } },
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
+    MuiTab: { styleOverrides: { root: { textTransform: "none" } } },
+    MuiToggleButton: { styleOverrides: { root: { textTransform: "none" } } },
+  },
 });
 
 // Shared styles
@@ -25,6 +32,10 @@ export const brandSx = (color) => ({
   color: getContrastRatio(color, "#ffffff") >= 4.5 ? "#ffffff" : "#000000",
 });
 export const brandButtonSx = (color) => ({ ...brandSx(color), "&:hover": { bgcolor: color, filter: "brightness(0.88)" } });
+export const toggleSx = {
+  "& .MuiToggleButton-root": { px: 1.5, color: "#b3b3b3", borderColor: "rgba(179, 136, 255, 0.4)" },
+  "& .Mui-selected": { color: "white !important", bgcolor: "rgba(124, 77, 255, 0.45) !important" },
+};
 export const progressSx = {
   height: 6,
   borderRadius: 3,

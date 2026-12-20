@@ -73,24 +73,37 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
             </Typography>
           </Box>
         }
-        sx={{ mx: 0, alignItems: "flex-start", "& .MuiSwitch-root": { mt: -0.5 } }}
+        sx={{ mx: 0, alignItems: "flex-start", "& .MuiSwitch-root": { mt: -0.5, ml: -1 } }}
       />
       <LookSettings form={form} onChange={onChange} />
-      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+      {/* Stays in view at the bottom while the form scrolls */}
+      <Box sx={{
+        position: "sticky",
+        bottom: -1, // covers the last pixel of the form behind it
+        zIndex: 1,
+        display: "flex",
+        alignItems: "center",
+        gap: 1.5,
+        flexWrap: "wrap",
+        py: 1.5,
+        bgcolor: "#1a1920",
+        borderTop: "1px solid rgba(255, 255, 255, 0.1)",
+      }}>
         <Button variant="contained" onClick={onSave} disabled={!changed || saving || !parseColor(form.color)} sx={purpleButtonSx}>
           {saving ? "Saving…" : "Save"}
         </Button>
         {changed && (
-          <Button onClick={() => onChange(saved)} disabled={saving} sx={{ ...mutedText, textTransform: "none" }}>
+          <Button onClick={() => onChange(saved)} disabled={saving} sx={mutedText}>
             Undo changes
           </Button>
         )}
+        {/* "Saved" goes away once there's something new to save */}
+        {notice && (notice.error || !changed) && (
+          <Typography role={notice.error ? "alert" : "status"} variant="body2" sx={{ flex: 1, minWidth: 160, ...(notice.error ? errorText : { color: "#b9f6ca" }) }}>
+            {notice.text}
+          </Typography>
+        )}
       </Box>
-      {notice && (
-        <Typography role={notice.error ? "alert" : "status"} variant="body2" sx={notice.error ? errorText : { color: "#b9f6ca" }}>
-          {notice.text}
-        </Typography>
-      )}
     </Box>
   );
 }

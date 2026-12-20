@@ -7,7 +7,7 @@ import {
 import { Add, DeleteOutlined, Description, Edit, Language, Notes, Refresh, UploadFile } from "@mui/icons-material";
 import { LIMITS } from "@/app/limits";
 import { describeSource, isValidHttpUrl } from "@/app/utils";
-import { cardSx, errorText, fieldSx, mutedText, progressSx, purpleButtonSx } from "@/app/theme";
+import { cardSx, errorText, fieldSx, mutedText, progressSx, purpleButtonSx, toggleSx } from "@/app/theme";
 
 const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"];
 const KIND_ICONS = { url: Language, file: Description, text: Notes };
@@ -89,11 +89,7 @@ export default function KnowledgePanel({
         onChange={(_, next) => switchMode(next)}
         disabled={busy}
         aria-label="What to add"
-        sx={{
-          mb: 2,
-          "& .MuiToggleButton-root": { textTransform: "none", color: "#b3b3b3", borderColor: "rgba(179, 136, 255, 0.4)" },
-          "& .Mui-selected": { color: "white !important", bgcolor: "rgba(124, 77, 255, 0.45) !important" },
-        }}
+        sx={{ mb: 2, ...toggleSx }}
       >
         <ToggleButton value="text">Note</ToggleButton>
         <ToggleButton value="url">Web page</ToggleButton>
@@ -114,7 +110,7 @@ export default function KnowledgePanel({
             onClick={() => fileInput.current?.click()}
             disabled={busy}
             fullWidth
-            sx={{ borderColor: "rgba(179, 136, 255, 0.5)", color: "#e1bee7", textTransform: "none", justifyContent: "flex-start", py: 1.5 }}
+            sx={{ borderColor: "rgba(179, 136, 255, 0.5)", color: "#e1bee7", justifyContent: "flex-start", py: 1.5 }}
           >
             <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {file ? file.name : "Choose a file"}
@@ -147,7 +143,7 @@ export default function KnowledgePanel({
         fullWidth
         sx={{ mb: 2, ...purpleButtonSx }}
       >
-        {busy ? "Saving..." : "Add to knowledge"}
+        {busy ? "Saving…" : "Add to knowledge"}
       </Button>
       {progress > 0 && <LinearProgress variant="determinate" value={progress} sx={{ mb: 2, ...progressSx }} />}
       {shownMessage && (
@@ -187,7 +183,7 @@ export default function KnowledgePanel({
             {context.kind === "file" ? null : isPage ? (
               <Tooltip title="Read the web page again">
                 <span>
-                  <IconButton size="small" disabled={busy} onClick={() => onRefresh(context)} aria-label="Refresh web page">
+                  <IconButton size="small" disabled={busy} onClick={() => onRefresh(context)} aria-label="Refresh web page" sx={mutedText}>
                     <Refresh fontSize="small" />
                   </IconButton>
                 </span>
@@ -195,7 +191,7 @@ export default function KnowledgePanel({
             ) : (
               <Tooltip title="Edit note">
                 <span>
-                  <IconButton size="small" disabled={busy} onClick={() => onEdit(context)} aria-label="Edit note">
+                  <IconButton size="small" disabled={busy} onClick={() => onEdit(context)} aria-label="Edit note" sx={mutedText}>
                     <Edit fontSize="small" />
                   </IconButton>
                 </span>
@@ -203,7 +199,7 @@ export default function KnowledgePanel({
             )}
             <Tooltip title="Delete">
               <span>
-                <IconButton size="small" disabled={busy} onClick={() => onDelete(context)} aria-label="Delete">
+                <IconButton size="small" disabled={busy} onClick={() => onDelete(context)} aria-label="Delete" sx={mutedText}>
                   <DeleteOutlined fontSize="small" />
                 </IconButton>
               </span>
