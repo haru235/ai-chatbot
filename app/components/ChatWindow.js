@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
-import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, SmartToy, Stop } from "@mui/icons-material";
+import { Avatar, Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
+import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, Stop } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
 import { errorText, fieldSx, purpleButtonSx } from "@/app/theme";
@@ -171,7 +171,10 @@ export default function ChatWindow({
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, bgcolor: "#7c4dff" }}>
-          <SmartToy />
+          {/* The bot's initial; Array.from doesn't cut an emoji in half */}
+          <Avatar aria-hidden="true" sx={{ width: 30, height: 30, fontSize: 16, fontWeight: 600, bgcolor: "white", color: "#5e35b1" }}>
+            {Array.from(bot.name)[0].toUpperCase()}
+          </Avatar>
           <Typography sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>{bot.name}</Typography>
           <Tooltip title="Clear chat">
             <span>
