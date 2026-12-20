@@ -56,7 +56,7 @@ export default function AccountMenu({ name, onSignOut, onDeleteAccount }) {
         }}
         onCancel={() => setConfirming(false)}
       >
-        Your bot setup, everything in its knowledge, your chat history and your ConvoCraft sign-in will be deleted.
+        Your bot setup, everything in its knowledge, your chat history, your stats and your ConvoCraft sign-in will be deleted.
         Google will ask you to confirm it&apos;s you first. This can&apos;t be undone.
       </ConfirmDialog>
     </>

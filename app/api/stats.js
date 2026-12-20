@@ -64,6 +64,13 @@ export async function recordQuestion(userId, { question, documents, reply, compl
   }
 }
 
+// Deletes every question recorded for the user, also those older than the
+// Stats tab shows.
+export async function clearQuestions(userId) {
+  const { error } = await supabase.from("chat_events").delete().eq("user_id", userId);
+  if (error) throw error;
+}
+
 // The user's questions from the last STATS_DAYS days, newest first:
 // [{ question, covered, created_at }]. A question is covered if some knowledge
 // matched it and the reply answered it; where the reply wasn't judged, the

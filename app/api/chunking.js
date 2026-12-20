@@ -102,7 +102,8 @@ function sectionsFromNote(text) {
   };
 }
 
-// The searchable pieces of a typed note, each labelled "Title > Section => text".
+// The searchable pieces of a typed note or a plain text file, each labelled
+// "Title > Section => text". The source is "note" or the file's name.
 export function* documentsFromNote(text, source) {
   const { title, sections } = sectionsFromNote(text);
   for (const { heading, text: sectionText } of sections) {

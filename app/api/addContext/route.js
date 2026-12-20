@@ -52,6 +52,6 @@ export async function POST(req) {
     }
     if (context.kind === "file") throw new UserError("To update a file, upload it again.");
     if (!text) throw new UserError("Please enter some text.");
-    return { context, text, pieces: [...documentsFromNote(text, user.name)] };
+    return { context, text, pieces: [...documentsFromNote(text, "note")] };
   });
 }

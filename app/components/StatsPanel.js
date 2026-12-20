@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Box, Button, CircularProgress, IconButton, Paper, Tooltip, Typography } from "@mui/material";
-import { Add, Refresh } from "@mui/icons-material";
+import { Add, DeleteSweep, Refresh } from "@mui/icons-material";
 import { fetchJson } from "@/app/firebase";
 import { cardSx, errorText, mutedText } from "@/app/theme";
+import ConfirmDialog from "./ConfirmDialog";
 
 const CHART_DAYS = 14;
 const BAR_COLOR = "#9575ff"; // checked against the dark panel: contrast and lightness pass
@@ -129,6 +130,7 @@ export default function StatsPanel({ onAddAnswer }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [asTable, setAsTable] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -137,7 +139,7 @@ export default function StatsPanel({ onAddAnswer }) {
       setError("");
     } catch (loadError) {
       console.error("Error loading stats:", loadError);
-      setError(loadError.message);
+      setError(`Couldn't load your stats: ${loadError.message}`);
     } finally {
       setLoading(false);
     }
@@ -146,6 +148,21 @@ export default function StatsPanel({ onAddAnswer }) {
   useEffect(() => {
     load(); // eslint-disable-line react-hooks/set-state-in-effect -- loading data when the tab opens
   }, [load]);
+
+  const handleClear = async () => {
+    setConfirmClear(false);
+    setLoading(true);
+    try {
+      await fetchJson("/api/stats", { method: "DELETE" });
+      setData((current) => ({ ...current, questions: [] }));
+      setError("");
+    } catch (clearError) {
+      console.error("Error clearing stats:", clearError);
+      setError(`Couldn't clear your stats: ${clearError.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const questions = data?.questions || [];
   const covered = questions.filter((q) => q.covered).length;
@@ -159,16 +176,25 @@ export default function StatsPanel({ onAddAnswer }) {
           What your bot was asked in the last {data?.days || 30} days, and what its knowledge didn&apos;t cover.
           The built-in sample isn&apos;t counted.
         </Typography>
+        {/* These ignore clicks while loading instead of turning off, which would lose keyboard focus */}
         <Tooltip title="Refresh">
           <span>
-            <IconButton size="small" onClick={load} disabled={loading} aria-label="Refresh stats" sx={mutedText}>
+            <IconButton size="small" onClick={() => !loading && load()} aria-label="Refresh stats" sx={mutedText}>
               {loading ? <CircularProgress size={16} color="inherit" /> : <Refresh fontSize="small" />}
+            </IconButton>
+          </span>
+        </Tooltip>
+        {/* Also shown with no questions listed, since older ones may still be saved */}
+        <Tooltip title="Clear stats">
+          <span>
+            <IconButton size="small" onClick={() => !loading && setConfirmClear(true)} disabled={!data} aria-label="Clear stats" sx={mutedText}>
+              <DeleteSweep fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>
       </Box>
 
-      {error && <Typography role="alert" variant="body2" sx={{ ...errorText, mb: 2 }}>Couldn&apos;t load your stats: {error}</Typography>}
+      {error && <Typography role="alert" variant="body2" sx={{ ...errorText, mb: 2 }}>{error}</Typography>}
       {data && questions.length === 0 && (
         <Typography variant="body2" sx={mutedText}>
           No questions yet. Ask your bot something in the preview, and it will show up here.
@@ -184,7 +210,7 @@ export default function StatsPanel({ onAddAnswer }) {
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "baseline", mb: 1 }}>
-            <Typography variant="subtitle2" component="h3" sx={{ color: "#b388ff", flexGrow: 1 }}>
+            <Typography variant="subtitle2" component="h2" sx={{ color: "#b388ff", flexGrow: 1 }}>
               Questions per day
             </Typography>
             <Button size="small" onClick={() => setAsTable((t) => !t)} sx={{ color: "#b388ff", p: 0, minWidth: 0 }}>
@@ -193,7 +219,7 @@ export default function StatsPanel({ onAddAnswer }) {
           </Box>
           <Box sx={{ mb: 3 }}>{asTable ? <DayTable days={days} /> : <DayChart days={days} />}</Box>
 
-          <Typography variant="subtitle2" component="h3" sx={{ color: "#b388ff", mb: 0.5 }}>
+          <Typography variant="subtitle2" component="h2" sx={{ color: "#b388ff", mb: 0.5 }}>
             Questions its knowledge didn&apos;t cover
           </Typography>
           {uncovered.length === 0 ? (
@@ -225,6 +251,17 @@ export default function StatsPanel({ onAddAnswer }) {
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear your stats?"
+        confirmLabel="Clear stats"
+        danger
+        onConfirm={handleClear}
+        onCancel={() => setConfirmClear(false)}
+      >
+        Every question saved for Stats will be deleted. Your chat, bot setup and knowledge stay. This can&apos;t be undone.
+      </ConfirmDialog>
     </>
   );
 }

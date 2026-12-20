@@ -6,7 +6,7 @@ const FIREBASE_KEYS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
 );
 
-// Returns the signed-in user ({ uid, name }) for a request that carries a valid
+// Returns the signed-in user ({ uid }) for a request that carries a valid
 // Firebase ID token as "Authorization: Bearer <token>", or null otherwise.
 // Use the uid from here, never a userId sent in the request body.
 export async function getSignedInUser(req) {
@@ -22,7 +22,7 @@ export async function getSignedInUser(req) {
       algorithms: ["RS256"],
     });
     if (!payload.sub) return null;
-    return { uid: payload.sub, name: payload.name || "Anonymous" };
+    return { uid: payload.sub };
   } catch {
     return null;
   }

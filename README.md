@@ -16,7 +16,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
 - "Why this answer?" under a reply shows what it found in its knowledge
-- "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer
+- "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer and a button to clear them
 - Replies in the language the visitor writes in, or one you name in the bot's setup
 - Chat history in Firestore, with Clear chat
 - Delete your account and everything saved for it from the account menu
@@ -101,6 +101,7 @@ Before you begin, ensure you have met the following requirements:
    - Then run [`supabase/usage-limits.sql`](supabase/usage-limits.sql). It keeps the daily usage counts behind the limits in [`app/limits.js`](app/limits.js); chat and adding context stop working until it exists.
    - Then run [`supabase/file-uploads.sql`](supabase/file-uploads.sql). It lets uploaded files be saved as knowledge.
    - Then run [`supabase/chat-stats.sql`](supabase/chat-stats.sql). It keeps the questions behind the Stats tab; deleting an account fails until it exists.
+   - Only if you saved notes before December 19, 2026: run [`supabase/remove-note-names.sql`](supabase/remove-note-names.sql). It removes the owner's name that used to be saved with each typed note.
 
 5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:
