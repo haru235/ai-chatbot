@@ -1,4 +1,4 @@
-import { createTheme } from "@mui/material";
+import { createTheme, getContrastRatio } from "@mui/material";
 
 export const darkTheme = createTheme({
   palette: {
@@ -18,6 +18,13 @@ export const fieldSx = {
   },
 };
 export const purpleButtonSx = { bgcolor: "#7c4dff", "&:hover": { bgcolor: "#651fff" } };
+// A background in the bot's brand color, with white text if that's readable on
+// it (a contrast of 4.5, the WCAG AA standard), otherwise black
+export const brandSx = (color) => ({
+  bgcolor: color,
+  color: getContrastRatio(color, "#ffffff") >= 4.5 ? "#ffffff" : "#000000",
+});
+export const brandButtonSx = (color) => ({ ...brandSx(color), "&:hover": { bgcolor: color, filter: "brightness(0.88)" } });
 export const progressSx = {
   height: 6,
   borderRadius: 3,

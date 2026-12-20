@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Avatar, Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
 import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, Stop } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
-import { errorText, fieldSx, purpleButtonSx } from "@/app/theme";
+import { brandButtonSx, brandSx, errorText } from "@/app/theme";
+import BotAvatar from "./BotAvatar";
 
 // How chat replies render their markdown
 const MARKDOWN_COMPONENTS = {
@@ -51,7 +52,7 @@ function TypingDots() {
             width: 7,
             height: 7,
             borderRadius: "50%",
-            bgcolor: "#e1bee7",
+            bgcolor: "#d0d0d0",
             animation: "typing 1.2s ease-in-out infinite",
             animationDelay: `${i * 0.15}s`,
             "@keyframes typing": { "0%, 60%, 100%": { opacity: 0.3 }, "30%": { opacity: 1 } },
@@ -87,7 +88,9 @@ function CopyButton({ text }) {
 // The chat window that opens from the bubble in the preview. On phones it
 // covers the whole screen, as chat widgets do; it renders at the page level
 // there, because the blurred panel around the preview would otherwise hold
-// the full-screen window.
+// the full-screen window. It's drawn in the bot's brand color and neutral grays,
+// not in the app's own purple. onSend sends the draft, or the starter question
+// it's given.
 export default function ChatWindow({
   bot, messages, hasSources, onShowSources, streamingReply, error, isLoading, isPhone,
   draft, onDraftChange, onSend, onStop, onClear, onClose,
@@ -167,20 +170,24 @@ export default function ChatWindow({
           zIndex: 1300,
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, bgcolor: "#7c4dff" }}>
-          {/* The bot's initial; Array.from doesn't cut an emoji in half */}
-          <Avatar aria-hidden="true" sx={{ width: 30, height: 30, fontSize: 16, fontWeight: 600, bgcolor: "white", color: "#5e35b1" }}>
-            {Array.from(bot.name)[0].toUpperCase()}
-          </Avatar>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, ...brandSx(bot.color) }}>
+          <BotAvatar bot={bot} size={30} />
           <Typography sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>{bot.name}</Typography>
           <Tooltip title="Clear chat">
             <span>
-              <IconButton size="small" onClick={onClear} disabled={isLoading || messages.length === 0} aria-label="Clear chat" sx={{ color: "white" }}>
+              <IconButton
+                size="small"
+                color="inherit"
+                onClick={onClear}
+                disabled={isLoading || messages.length === 0}
+                aria-label="Clear chat"
+                sx={{ "&.Mui-disabled": { color: "inherit", opacity: 0.45 } }}
+              >
                 <DeleteSweep fontSize="small" />
               </IconButton>
             </span>
           </Tooltip>
-          <IconButton size="small" onClick={onClose} aria-label="Close chat" sx={{ color: "white" }}>
+          <IconButton size="small" color="inherit" onClick={onClose} aria-label="Close chat">
             <Close fontSize="small" />
           </IconButton>
         </Box>
@@ -214,8 +221,12 @@ export default function ChatWindow({
                   maxWidth: "85%",
                   fontSize: 14,
                   overflowWrap: "anywhere",
-                  bgcolor: msg.role === "assistant" ? "rgba(156, 39, 176, 0.2)" : "rgba(124, 77, 255, 0.35)",
                   borderRadius: "12px",
+                  // The thin line keeps a very dark brand color visible on the dark chat
+                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  ...(msg.role === "assistant"
+                    ? { bgcolor: "rgba(255, 255, 255, 0.08)" }
+                    : { ...brandSx(bot.color), "& a": { color: "inherit !important", textDecoration: "underline !important" } }),
                 }}
               >
                 {msg.streaming && !msg.content
@@ -242,6 +253,31 @@ export default function ChatWindow({
               )}
             </Box>
           ))}
+          {/* Only until the visitor has asked something */}
+          {messages.length === 0 && !isLoading && bot.starters.length > 0 && (
+            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.75, mt: 1.5 }}>
+              {bot.starters.map((question) => (
+                <Button
+                  key={question}
+                  size="small"
+                  variant="outlined"
+                  onClick={() => onSend(question)}
+                  sx={{
+                    textTransform: "none",
+                    textAlign: "left",
+                    overflowWrap: "anywhere",
+                    maxWidth: "85%",
+                    borderRadius: "12px",
+                    color: "white",
+                    borderColor: "rgba(255, 255, 255, 0.4)",
+                    "&:hover": { borderColor: "white", bgcolor: "rgba(255, 255, 255, 0.08)" },
+                  }}
+                >
+                  {question}
+                </Button>
+              ))}
+            </Box>
+          )}
         </Box>
         {showJump && (
           <Box sx={{ position: "relative", height: 0 }}>
@@ -271,15 +307,15 @@ export default function ChatWindow({
             size="small"
             inputRef={setInput}
             onKeyDown={handleKeyDown}
-            sx={fieldSx}
+            sx={{ "& .MuiOutlinedInput-root.Mui-focused fieldset": { borderColor: "rgba(255, 255, 255, 0.7)" } }}
           />
           {/* While a reply is coming, the button stops it */}
           <Tooltip title={isLoading ? "Stop the reply" : "Send"}>
             <IconButton
-              onClick={isLoading ? onStop : onSend}
+              onClick={isLoading ? onStop : () => onSend()}
               onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
               aria-label={isLoading ? "Stop the reply" : "Send"}
-              sx={{ ...purpleButtonSx, color: "white", borderRadius: 2, width: 40, height: 40, flexShrink: 0 }}
+              sx={{ ...brandButtonSx(bot.color), borderRadius: 2, width: 40, height: 40, flexShrink: 0, border: "1px solid rgba(255, 255, 255, 0.12)" }}
             >
               {isLoading ? <Stop fontSize="small" /> : <Send fontSize="small" />}
             </IconButton>

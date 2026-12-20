@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Box, Fab, Typography } from "@mui/material";
 import { ChatBubble, Close } from "@mui/icons-material";
-import { purpleButtonSx } from "@/app/theme";
+import { brandButtonSx } from "@/app/theme";
 
 // A gray placeholder line in the mock website
 const Placeholder = ({ width, sx }) => (
@@ -12,7 +12,7 @@ const Placeholder = ({ width, sx }) => (
 
 // A mock website with the chat bubble in the corner, so the bot can be tried
 // the way visitors would meet it. The chat window is passed in as children.
-export default function SitePreview({ isSample, botName, chatOpen, onToggleChat, children }) {
+export default function SitePreview({ isSample, botName, color, chatOpen, onToggleChat, children }) {
   // When the chat closes, focus goes back to the bubble, so keyboard users
   // don't lose their place.
   const bubble = useRef(null);
@@ -35,8 +35,8 @@ export default function SitePreview({ isSample, botName, chatOpen, onToggleChat,
     }}>
       {/* Browser bar */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, bgcolor: "#e6e1d9" }}>
-        {["#ff5f57", "#febc2e", "#28c840"].map((color) => (
-          <Box key={color} sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: color }} />
+        {["#ff5f57", "#febc2e", "#28c840"].map((dot) => (
+          <Box key={dot} sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: dot }} />
         ))}
         <Box sx={{ ml: 1, px: 1.5, py: 0.25, borderRadius: 5, bgcolor: "#f7f4ef", color: "#6b645a", fontSize: 12, flexGrow: 1, maxWidth: 320 }}>
           {isSample ? "harborbean.example" : "yourwebsite.com"}
@@ -73,7 +73,7 @@ export default function SitePreview({ isSample, botName, chatOpen, onToggleChat,
         ref={bubble}
         onClick={onToggleChat}
         aria-label={chatOpen ? "Close chat" : `Chat with ${botName}`}
-        sx={{ position: "absolute", right: 20, bottom: 20, color: "white", ...purpleButtonSx }}
+        sx={{ position: "absolute", right: 20, bottom: 20, ...brandButtonSx(color) }}
       >
         {chatOpen ? <Close /> : <ChatBubble />}
       </Fab>

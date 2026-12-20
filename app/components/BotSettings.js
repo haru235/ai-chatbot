@@ -1,12 +1,14 @@
 "use client";
 
 import { Box, Button, FormControlLabel, Switch, TextField, Typography } from "@mui/material";
-import { cleanBot } from "@/app/bot";
+import { cleanBot, parseColor } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
 import { errorText, fieldSx, mutedText, purpleButtonSx } from "@/app/theme";
+import LookSettings from "./LookSettings";
 
-// The "Your bot" tab: who the bot is and what it does when it doesn't know.
-// Edits stay in the form until saved; the chat always uses the saved setup.
+// The "Your bot" tab: who the bot is, what it does when it doesn't know, and
+// how its chat looks. Edits stay in the form until saved. Until then the chat
+// answers with the saved setup, but the preview already shows the new look.
 export default function BotSettings({ form, onChange, saved, saving, notice, onSave }) {
   const changed = JSON.stringify(cleanBot(form)) !== JSON.stringify(saved);
   const setField = (field) => (e) => onChange({ ...form, [field]: e.target.value });
@@ -73,8 +75,9 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
         }
         sx={{ mx: 0, alignItems: "flex-start", "& .MuiSwitch-root": { mt: -0.5 } }}
       />
+      <LookSettings form={form} onChange={onChange} />
       <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-        <Button variant="contained" onClick={onSave} disabled={!changed || saving} sx={purpleButtonSx}>
+        <Button variant="contained" onClick={onSave} disabled={!changed || saving || !parseColor(form.color)} sx={purpleButtonSx}>
           {saving ? "Saving…" : "Save"}
         </Button>
         {changed && (

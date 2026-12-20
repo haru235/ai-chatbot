@@ -1,14 +1,19 @@
 import { LIMITS } from "./limits";
 
 // The owner's setup for their chatbot: what it's called, how it greets
-// visitors, who it is, and what it does when the notes don't have the answer.
-// Shared by the page (the setup form) and the chat API (the instructions).
+// visitors, who it is, what it does when the notes don't have the answer, and
+// how its chat looks. color is "#rrggbb", logo a small image as a data URL (or
+// empty), and starters the questions offered under the greeting. Shared by the
+// page (the setup form) and the chat API (the instructions).
 export const DEFAULT_BOT = {
   name: "Assistant",
   greeting: "Hi! How can I help you today?",
   identity: "",
   fallback: "",
   onlyNotes: true,
+  color: "#7c4dff",
+  logo: "",
+  starters: [],
 };
 
 const FIELD_LIMITS = {
@@ -18,11 +23,39 @@ const FIELD_LIMITS = {
   fallback: LIMITS.botFallbackChars,
 };
 
-// Keeps only known fields, as trimmed strings within their limits, so
-// anything saved or sent is the same shape. Empty name and greeting fall back
-// to the defaults.
+// A color code like "#1A73E8", "1a73e8" or "#18e" as "#rrggbb", or null if it
+// isn't one
+export function parseColor(value) {
+  const hex = typeof value === "string" ? value.trim().replace(/^#/, "").toLowerCase() : "";
+  if (/^[0-9a-f]{6}$/.test(hex)) return `#${hex}`;
+  if (/^[0-9a-f]{3}$/.test(hex)) return `#${[...hex].map((digit) => digit + digit).join("")}`;
+  return null;
+}
+
+function cleanLogo(logo) {
+  const valid = typeof logo === "string" && logo.length <= LIMITS.botLogoChars
+    && /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo);
+  return valid ? logo : "";
+}
+
+function cleanStarters(starters) {
+  return (Array.isArray(starters) ? starters : [])
+    .map((text) => (typeof text === "string" ? text.trim().slice(0, LIMITS.botStarterChars) : ""))
+    .filter((text, i, all) => text && all.indexOf(text) === i)
+    .slice(0, LIMITS.botStarters);
+}
+
+// Keeps only known fields, valid and within their limits, so anything saved or
+// sent is the same shape. An empty name, greeting or color falls back to the
+// default.
 export function cleanBot(bot) {
-  const clean = { onlyNotes: typeof bot?.onlyNotes === "boolean" ? bot.onlyNotes : DEFAULT_BOT.onlyNotes };
+  const clean = {
+    ...DEFAULT_BOT, // also keeps the fields in the same order, so setups can be compared as text
+    onlyNotes: typeof bot?.onlyNotes === "boolean" ? bot.onlyNotes : DEFAULT_BOT.onlyNotes,
+    color: parseColor(bot?.color) || DEFAULT_BOT.color,
+    logo: cleanLogo(bot?.logo),
+    starters: cleanStarters(bot?.starters),
+  };
   for (const [field, max] of Object.entries(FIELD_LIMITS)) {
     const value = typeof bot?.[field] === "string" ? bot[field].trim().slice(0, max) : "";
     clean[field] = value || (field === "name" || field === "greeting" ? DEFAULT_BOT[field] : "");
@@ -41,6 +74,9 @@ export const SAMPLE_BOT = {
   fallback:
     "Say you're not sure, and suggest emailing hello@harborbean.example or calling the café at (555) 014-2290.",
   onlyNotes: true,
+  color: "#8d4f2b",
+  logo: "",
+  starters: ["When are you open on weekends?", "Do you have oat milk?", "How much is shipping?"],
 };
 
 export const SAMPLE_NOTE = `Harbor Bean Coffee: hours, menu and policies

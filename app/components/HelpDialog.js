@@ -12,6 +12,7 @@ export default function HelpDialog({ open, onClose }) {
           <li>Under &quot;Your bot&quot;, give it a name, a greeting, and tell it who it is. To see an example first, switch the preview to &quot;Sample: coffee shop&quot;.</li>
           <li>Say what it should do when it doesn&apos;t know an answer, such as pointing visitors to your email.</li>
           <li>Under &quot;Knowledge&quot;, add notes, web pages or files (PDF, Word, text, or a photo or scan of text) it should answer from. Edit or delete them any time.</li>
+          <li>Under &quot;Look&quot;, pick your brand color, add a logo and suggest questions visitors can click.</li>
           <li>Click the chat bubble in the preview and talk to it like a visitor would.</li>
           <li>&quot;Why this answer?&quot; under a reply shows what it found in its knowledge. &quot;Stats&quot; shows which questions it couldn&apos;t cover.</li>
         </Typography>

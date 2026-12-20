@@ -15,4 +15,7 @@ export const LIMITS = {
   botGreetingChars: 300, // first message visitors see
   botIdentityChars: 1000, // "who is your bot?"
   botFallbackChars: 500, // "when the notes don't have the answer"
+  botStarters: 3, // starter questions under the greeting
+  botStarterChars: 80, // longest starter question
+  botLogoChars: 100000, // the shrunken logo as a data URL (the Firestore rules allow the same)
 };

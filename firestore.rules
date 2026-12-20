@@ -37,7 +37,8 @@ service cloud.firestore {
     }
 
     // Each user's bot setup, stored under their user id:
-    // { name, greeting, identity, fallback, onlyNotes, updatedAt }.
+    // { name, greeting, identity, fallback, onlyNotes, color, logo, starters,
+    // updatedAt }. The look (color, logo and starters) is optional.
     match /bots/{userId} {
       function isOwner() {
         return request.auth != null && request.auth.uid == userId;
@@ -46,12 +47,17 @@ service cloud.firestore {
       allow read, delete: if isOwner();
 
       allow create, update: if isOwner()
-        && request.resource.data.keys().hasOnly(['name', 'greeting', 'identity', 'fallback', 'onlyNotes', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'greeting', 'identity', 'fallback', 'onlyNotes', 'color', 'logo', 'starters', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 40
         && request.resource.data.greeting is string && request.resource.data.greeting.size() <= 300
         && request.resource.data.identity is string && request.resource.data.identity.size() <= 1000
         && request.resource.data.fallback is string && request.resource.data.fallback.size() <= 500
         && request.resource.data.onlyNotes is bool
+        && request.resource.data.get('color', '#000000').matches('#[0-9a-f]{6}')
+        && request.resource.data.get('logo', '') is string
+        && request.resource.data.get('logo', '').size() <= 100000
+        && request.resource.data.get('starters', []) is list
+        && request.resource.data.get('starters', []).size() <= 3
         && request.resource.data.updatedAt == request.time;
     }
 

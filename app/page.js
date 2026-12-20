@@ -80,7 +80,9 @@ export default function Home() {
   const replyControl = useRef(null); // stops the reply that's coming in
 
   const isSample = previewMode === "sample";
-  const activeBot = isSample ? SAMPLE_BOT : savedBot;
+  // Your bot is previewed with the look being edited; the rest is as saved
+  const { color, logo, starters } = cleanBot(botForm);
+  const activeBot = isSample ? SAMPLE_BOT : { ...savedBot, color, logo, starters };
   const activeMessages = isSample ? sampleMessages : messages;
 
   const loadContexts = useCallback(async () => {
@@ -230,9 +232,9 @@ export default function Home() {
   // is saved to the history once, when it's complete. If something fails, the
   // reason shows in the chat; nothing empty is saved, and a partial reply is
   // kept, as it is when the visitor presses Stop. The sample's chat is never
-  // saved to the account.
-  const handleSend = async () => {
-    const text = draft.trim();
+  // saved to the account. Sends the draft, or the starter question clicked.
+  const handleSend = async (starter) => {
+    const text = starter ?? draft.trim();
     if (!user || !text || chatBusy) return;
     if (text.length > LIMITS.messageChars) {
       setChatError(`Messages can be up to ${LIMITS.messageChars} characters.`);
@@ -251,14 +253,14 @@ export default function Home() {
       const userMessage = { userId: user.uid, role: "user", content: text, timestamp: new Date() };
       if (sample) setSampleMessages((list) => [...list, userMessage]);
       else await addDoc(collection(db, "messages"), userMessage);
-      setDraft("");
+      if (!starter) setDraft("");
       setStreamingReply("");
 
       let serverError = null;
       await postStream("/api/chat", {
         messages: [...history, userMessage].map(({ role, content }) => ({ role, content })),
         query: text,
-        ...(sample ? { sample: true } : { bot: savedBot }),
+        ...(sample ? { sample: true } : { bot: { ...savedBot, logo: undefined } }), // the reply doesn't need the logo
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, // so the bot knows today's date here
       }, (data) => {
         if (data.type === "context") {
@@ -528,7 +530,7 @@ export default function Home() {
                       {" "}Click the bubble to chat.
                     </Typography>
                   </Box>
-                  <SitePreview isSample={isSample} botName={activeBot.name} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
+                  <SitePreview isSample={isSample} botName={activeBot.name} color={activeBot.color} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
                     <ChatWindow
                       bot={activeBot}
                       messages={activeMessages}

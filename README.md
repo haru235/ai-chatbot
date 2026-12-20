@@ -6,6 +6,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 
 - Google Sign-In with Firebase; the API routes only accept verified sign-ins
 - Set up the bot: its name, greeting, who it is ("You are customer support for…") and what to do when it doesn't know
+- Match your brand: a color, a logo or photo, and up to three starter questions, shown live in the preview
 - A built-in sample (a coffee shop's support bot) to try in one click, without changing your own bot
 - A short get-started checklist for new accounts
 - A preview of a website with the chat in a floating bubble, full screen on phones
