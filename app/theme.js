@@ -1,9 +1,13 @@
 import { createTheme, getContrastRatio } from "@mui/material";
 
+// Colors are chosen to meet WCAG AA contrast on the dark panels: 4.5 for text,
+// 3 for the outlines of fields and controls.
+export const outlineColor = "rgba(179, 136, 255, 0.7)";
+
 export const darkTheme = createTheme({
   palette: {
     mode: "dark",
-    primary: { main: "#9c27b0" },
+    primary: { main: "#b388ff" },
     secondary: { main: "#7c4dff" },
     background: { default: "#121212", paper: "#1E1E1E" },
     text: { primary: "#ffffff", secondary: "#b3b3b3" },
@@ -11,6 +15,7 @@ export const darkTheme = createTheme({
   typography: { fontFamily: "inherit" }, // the page's font, set in layout.js
   components: {
     MuiButton: { styleOverrides: { root: { textTransform: "none", borderRadius: 8 } } },
+    MuiDialog: { styleOverrides: { paper: { backgroundColor: "#2a2833", backgroundImage: "none" } } },
     MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
     MuiTab: { styleOverrides: { root: { textTransform: "none" } } },
     MuiToggleButton: { styleOverrides: { root: { textTransform: "none" } } },
@@ -20,20 +25,21 @@ export const darkTheme = createTheme({
 // Shared styles
 export const fieldSx = {
   "& .MuiOutlinedInput-root": {
-    "& fieldset": { borderColor: "rgba(179, 136, 255, 0.5)" },
+    "& fieldset": { borderColor: outlineColor },
     "&:hover fieldset": { borderColor: "#b388ff" },
   },
 };
-export const purpleButtonSx = { bgcolor: "#7c4dff", "&:hover": { bgcolor: "#651fff" } };
+export const purpleButtonSx = { bgcolor: "#7c4dff", color: "white", "&:hover": { bgcolor: "#651fff" } };
 // A background in the bot's brand color, with white text if that's readable on
 // it (a contrast of 4.5, the WCAG AA standard), otherwise black
 export const brandSx = (color) => ({
   bgcolor: color,
+  backgroundImage: "none", // MUI lightens raised surfaces, which would change the contrast
   color: getContrastRatio(color, "#ffffff") >= 4.5 ? "#ffffff" : "#000000",
 });
 export const brandButtonSx = (color) => ({ ...brandSx(color), "&:hover": { bgcolor: color, filter: "brightness(0.88)" } });
 export const toggleSx = {
-  "& .MuiToggleButton-root": { px: 1.5, color: "#b3b3b3", borderColor: "rgba(179, 136, 255, 0.4)" },
+  "& .MuiToggleButton-root": { px: 1.5, color: "#b3b3b3", borderColor: outlineColor },
   "& .Mui-selected": { color: "white !important", bgcolor: "rgba(124, 77, 255, 0.45) !important" },
 };
 export const progressSx = {

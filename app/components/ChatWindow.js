@@ -15,7 +15,7 @@ const MARKDOWN_COMPONENTS = {
   ul: ({ children }) => <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0" }}>{children}</ul>,
   li: ({ children }) => <li style={{ marginBottom: "0.25rem" }}>{children}</li>,
   blockquote: ({ children }) => (
-    <blockquote style={{ borderLeft: "4px solid #ddd", paddingLeft: "1rem", margin: "0.5rem 0", color: "#aaa" }}>
+    <blockquote style={{ borderLeft: "4px solid #ddd", paddingLeft: "1rem", margin: "0.5rem 0", color: "#d0d0d0" }}>
       {children}
     </blockquote>
   ),
@@ -306,7 +306,13 @@ export default function ChatWindow({
             size="small"
             inputRef={setInput}
             onKeyDown={handleKeyDown}
-            sx={{ "& .MuiOutlinedInput-root.Mui-focused fieldset": { borderColor: "rgba(255, 255, 255, 0.7)" } }}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                "& fieldset": { borderColor: "rgba(255, 255, 255, 0.5)" },
+                "&.Mui-focused fieldset": { borderColor: "rgba(255, 255, 255, 0.8)" },
+              },
+              "& input::placeholder": { opacity: 0.65 },
+            }}
           />
           {/* While a reply is coming, the button stops it */}
           <Tooltip title={isLoading ? "Stop the reply" : "Send"}>

@@ -7,7 +7,7 @@ import {
 import { Add, DeleteOutlined, Description, Edit, Language, Notes, Refresh, UploadFile } from "@mui/icons-material";
 import { LIMITS } from "@/app/limits";
 import { describeSource, isValidHttpUrl } from "@/app/utils";
-import { cardSx, errorText, fieldSx, mutedText, progressSx, purpleButtonSx, toggleSx } from "@/app/theme";
+import { cardSx, errorText, fieldSx, mutedText, outlineColor, progressSx, purpleButtonSx, toggleSx } from "@/app/theme";
 
 const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"];
 const KIND_ICONS = { url: Language, file: Description, text: Notes };
@@ -110,7 +110,7 @@ export default function KnowledgePanel({
             onClick={() => fileInput.current?.click()}
             disabled={busy}
             fullWidth
-            sx={{ borderColor: "rgba(179, 136, 255, 0.5)", color: "#e1bee7", justifyContent: "flex-start", py: 1.5 }}
+            sx={{ borderColor: outlineColor, color: "#e1bee7", justifyContent: "flex-start", py: 1.5 }}
           >
             <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {file ? file.name : "Choose a file"}

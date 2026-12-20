@@ -5,7 +5,7 @@ import { Box, Button, TextField, Typography } from "@mui/material";
 import { UploadFile } from "@mui/icons-material";
 import { parseColor } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
-import { errorText, fieldSx, mutedText } from "@/app/theme";
+import { errorText, fieldSx, mutedText, outlineColor } from "@/app/theme";
 import BotAvatar from "./BotAvatar";
 
 const LOGO_SIZE = 128; // pixels; it's shown at 30, so this stays sharp on any screen
@@ -63,7 +63,7 @@ export default function LookSettings({ form, onChange }) {
           aria-label="Pick a brand color"
           value={color || "#000000"}
           onChange={(e) => onChange({ ...form, color: e.target.value })}
-          sx={{ width: 40, height: 40, flexShrink: 0, p: 0.25, bgcolor: "transparent", border: "1px solid rgba(179, 136, 255, 0.5)", borderRadius: 1, cursor: "pointer" }}
+          sx={{ width: 40, height: 40, flexShrink: 0, p: 0.25, bgcolor: "transparent", border: `1px solid ${outlineColor}`, borderRadius: 1, cursor: "pointer" }}
         />
         <TextField
           label="Brand color"

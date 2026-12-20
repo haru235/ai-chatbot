@@ -17,7 +17,7 @@ export default function ConfirmDialog({ open, title, children, confirmLabel, dan
         <Button
           onClick={onConfirm}
           variant="contained"
-          {...(danger ? { color: "error" } : { sx: purpleButtonSx })}
+          sx={danger ? { bgcolor: "#d32f2f", color: "white", "&:hover": { bgcolor: "#b71c1c" } } : purpleButtonSx}
         >
           {confirmLabel}
         </Button>
