@@ -1,14 +1,13 @@
 "use client";
 
-import { Autocomplete, Box, Button, FormControlLabel, Switch, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControlLabel, Switch, TextField, Typography } from "@mui/material";
 import { cleanBot } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
-import { LANGUAGE_OPTIONS, SAME_AS_MESSAGE } from "@/app/languages";
 import { errorText, fieldSx, mutedText, purpleButtonSx } from "@/app/theme";
 
 // The "Your bot" tab: who the bot is and what it does when it doesn't know.
 // Edits stay in the form until saved; the chat always uses the saved setup.
-export default function BotSettings({ form, onChange, saved, saving, notice, onSave, language, onLanguageChange }) {
+export default function BotSettings({ form, onChange, saved, saving, notice, onSave }) {
   const changed = JSON.stringify(cleanBot(form)) !== JSON.stringify(saved);
   const setField = (field) => (e) => onChange({ ...form, [field]: e.target.value });
   const counter = (field, max) => `${(form[field] || "").length}/${max}`;
@@ -89,19 +88,6 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
           {notice.text}
         </Typography>
       )}
-      <Autocomplete
-        size="small"
-        options={LANGUAGE_OPTIONS}
-        disableClearable
-        isOptionEqualToValue={(option, value) => option.code === value.code}
-        getOptionLabel={(option) => option.name}
-        value={language}
-        onChange={(_, value) => onLanguageChange(value || SAME_AS_MESSAGE)}
-        renderInput={(params) => (
-          <TextField {...params} label="Reply language" helperText="For trying it out in this preview" sx={fieldSx} />
-        )}
-        sx={{ mt: 1 }}
-      />
     </Box>
   );
 }

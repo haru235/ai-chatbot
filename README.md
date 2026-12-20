@@ -16,7 +16,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - "Answer only from its knowledge", or let it answer general questions too
 - "Why this answer?" under a reply shows what it found in its knowledge
 - "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer
-- Replies in the language you write in, or one you pick
+- Replies in the language the visitor writes in, or one you name in the bot's setup
 - Chat history in Firestore, with Clear chat
 - Delete your account and everything saved for it from the account menu
 - Daily limits per account, so a public demo can't run up the OpenAI bill

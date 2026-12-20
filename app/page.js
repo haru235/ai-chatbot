@@ -16,7 +16,6 @@ import {
 import { auth, db, fetchJson, postStream } from "./firebase";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
 import { LIMITS } from "./limits";
-import { SAME_AS_MESSAGE } from "./languages";
 import { darkTheme, mutedText } from "./theme";
 import AccountMenu from "./components/AccountMenu";
 import BotSettings from "./components/BotSettings";
@@ -77,7 +76,6 @@ export default function Home() {
   const [chatError, setChatError] = useState("");
   const [sources, setSources] = useState({}); // what each reply was based on, by message id; kept until the page reloads
   const [viewedReply, setViewedReply] = useState(null); // id of the reply whose sources are open
-  const [language, setLanguage] = useState(SAME_AS_MESSAGE);
   const [confirmClear, setConfirmClear] = useState(false);
   const replyControl = useRef(null); // stops the reply that's coming in
 
@@ -262,7 +260,6 @@ export default function Home() {
         query: text,
         ...(sample ? { sample: true } : { bot: savedBot }),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, // so the bot knows today's date here
-        language: language.code === SAME_AS_MESSAGE.code ? null : language.name, // null: reply in the visitor's language
       }, (data) => {
         if (data.type === "context") {
           setSources((byReply) => ({ ...byReply, [replyRef.id]: data.documents }));
@@ -475,8 +472,6 @@ export default function Home() {
                         saving={botSaving}
                         notice={botNotice}
                         onSave={handleSaveBot}
-                        language={language}
-                        onLanguageChange={setLanguage}
                       />
                     )}
                     {setupTab === "knowledge" && (
