@@ -63,7 +63,7 @@ export default function LookSettings({ form, onChange }) {
           aria-label="Pick a brand color"
           value={color || "#000000"}
           onChange={(e) => onChange({ ...form, color: e.target.value })}
-          sx={{ width: 40, height: 40, flexShrink: 0, p: 0.25, bgcolor: "transparent", border: `1px solid ${outlineColor}`, borderRadius: 1, cursor: "pointer" }}
+          sx={{ width: 40, height: 40, flexShrink: 0, p: 0.25, bgcolor: "transparent", border: `1px solid ${outlineColor}`, borderRadius: 1, cursor: "pointer", "&:focus-visible": { outline: "2px solid white" } }}
         />
         <TextField
           label="Brand color"

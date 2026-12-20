@@ -4,6 +4,10 @@ import { createTheme, getContrastRatio } from "@mui/material";
 // 3 for the outlines of fields and controls.
 export const outlineColor = "rgba(179, 136, 255, 0.7)";
 
+// Shows which control has keyboard focus: a white ring inside a dark one, so it
+// stands out on the dark panels, the light preview and any brand color.
+const focusRing = { outline: "2px solid #ffffff", boxShadow: "0 0 0 4px #131118" };
+
 export const darkTheme = createTheme({
   palette: {
     mode: "dark",
@@ -15,9 +19,11 @@ export const darkTheme = createTheme({
   typography: { fontFamily: "inherit" }, // the page's font, set in layout.js
   components: {
     MuiButton: { styleOverrides: { root: { textTransform: "none", borderRadius: 8 } } },
+    MuiButtonBase: { styleOverrides: { root: { "&.Mui-focusVisible": { ...focusRing, zIndex: 1 } } } },
     MuiDialog: { styleOverrides: { paper: { backgroundColor: "#2a2833", backgroundImage: "none" } } },
     MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
-    MuiTab: { styleOverrides: { root: { textTransform: "none" } } },
+    // The tab bar cuts off anything outside it, so a tab's ring goes inside
+    MuiTab: { styleOverrides: { root: { textTransform: "none", "&.Mui-focusVisible": { outlineOffset: -2, boxShadow: "none" } } } },
     MuiToggleButton: { styleOverrides: { root: { textTransform: "none" } } },
   },
 });

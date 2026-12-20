@@ -214,6 +214,7 @@ export default function Home() {
     setKnowledgeNotice(null);
     try {
       await fetchJson(`/api/contexts?id=${encodeURIComponent(context.id)}`, { method: "DELETE" });
+      document.getElementById("tab-knowledge")?.focus(); // the button that had focus is about to go
       setContexts((list) => list.filter((c) => c.id !== context.id));
     } catch (error) {
       console.error("Error deleting knowledge:", error);
@@ -374,19 +375,21 @@ export default function Home() {
     setChecklistState("hidden");
   }
   const hideChecklist = () => {
+    document.getElementById(`tab-${setupTab}`)?.focus(); // the button that had focus is about to go
     setChecklistState("hidden");
     localStorage.setItem(`checklist-hidden:${user.uid}`, "1");
   };
 
   return (
     <ThemeProvider theme={darkTheme}>
-      <Box sx={{
+      <Box component="main" sx={{
         display: "flex",
         minHeight: "100vh",
         p: { xs: 1, sm: 3 },
         background: "radial-gradient(circle at 85% 0%, rgba(124, 77, 255, 0.22), transparent 55%), #131118",
       }}>
-        <Paper elevation={3} sx={{
+        {/* On phones the open chat covers the page, so the page can't be reached behind it */}
+        <Paper elevation={3} inert={isPhone && chatOpen} sx={{
           m: "auto",
           width: "100%",
           maxWidth: 1300,
@@ -464,7 +467,7 @@ export default function Home() {
                     <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
                     <Tab value="stats" label="Stats" id="tab-stats" aria-controls="setup-panel" />
                   </Tabs>
-                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: { md: "auto" }, pr: { md: 0.5 } }}>
+                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: { md: "auto" }, pr: { md: 0.5 }, pl: 0.5, ml: -0.5 }}>
                     {setupTab === "bot" && (
                       <BotSettings
                         form={botForm}

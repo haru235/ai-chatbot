@@ -77,6 +77,7 @@ function DayChart({ days }) {
           <Tooltip key={day.key} title={describe(day)} placement="top" disableInteractive>
             <Box
               tabIndex={0}
+              role="img"
               aria-label={describe(day)}
               sx={{
                 flex: 1,
@@ -84,7 +85,8 @@ function DayChart({ days }) {
                 display: "flex",
                 alignItems: "flex-end",
                 borderRadius: "4px 4px 0 0",
-                "&:hover, &:focus-visible": { bgcolor: "rgba(255, 255, 255, 0.06)", outline: "none" },
+                "&:hover, &:focus-visible": { bgcolor: "rgba(255, 255, 255, 0.06)" },
+                "&:focus-visible": { outline: "2px solid white", outlineOffset: -2 },
               }}
             >
               <Box sx={{

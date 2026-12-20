@@ -138,6 +138,15 @@ export default function ChatWindow({
     if (!isLoading) input?.focus();
   }, [input, isLoading]);
 
+  // Clearing the chat turns its button off, so focus moves to the message box
+  // instead of getting lost.
+  const clearButton = useRef(null);
+  const isEmpty = messages.length === 0;
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (isEmpty && (focused === document.body || focused === clearButton.current)) input?.focus();
+  }, [input, isEmpty]);
+
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -176,10 +185,11 @@ export default function ChatWindow({
           <Tooltip title="Clear chat">
             <span>
               <IconButton
+                ref={clearButton}
                 size="small"
                 color="inherit"
                 onClick={onClear}
-                disabled={isLoading || messages.length === 0}
+                disabled={isLoading || isEmpty}
                 aria-label="Clear chat"
                 sx={{ "&.Mui-disabled": { color: "inherit", opacity: 0.45 } }}
               >
@@ -254,7 +264,7 @@ export default function ChatWindow({
             </Box>
           ))}
           {/* Only until the visitor has asked something */}
-          {messages.length === 0 && !isLoading && bot.starters.length > 0 && (
+          {isEmpty && !isLoading && bot.starters.length > 0 && (
             <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.75, mt: 1.5 }}>
               {bot.starters.map((question) => (
                 <Button

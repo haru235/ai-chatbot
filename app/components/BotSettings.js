@@ -15,7 +15,13 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
   const counter = (field, max) => `${(form[field] || "").length}/${max}`;
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+    <Box sx={{
+      display: "flex",
+      flexDirection: "column",
+      gap: 2,
+      pt: 1,
+      "& input, & textarea, & button": { scrollMarginBlock: "24px 90px" }, // clear of the Save bar when tabbed to
+    }}>
       <TextField
         label="Bot name"
         value={form.name}
