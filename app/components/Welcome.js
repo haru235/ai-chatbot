@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Button, Typography } from "@mui/material";
+import Link from "next/link";
+import { Box, Button, Link as MuiLink, Typography } from "@mui/material";
 import { Login } from "@mui/icons-material";
 import { SAMPLE_BOT } from "@/app/bot";
 import { brandSx, mutedText, purpleButtonSx } from "@/app/theme";
@@ -75,6 +76,9 @@ export default function Welcome({ onSignIn }) {
         <Button variant="contained" onClick={onSignIn} startIcon={<Login />} size="large" sx={purpleButtonSx}>
           Sign in with Google
         </Button>
+        <Typography variant="body2" sx={{ ...mutedText, mt: 1.5 }}>
+          See <MuiLink component={Link} href="/privacy">what&apos;s stored and who can see it</MuiLink>.
+        </Typography>
         <Box component="ol" sx={{ listStyle: "none", p: 0, m: 0, mt: 5, display: "grid", gap: 2 }}>
           {STEPS.map(([title, text], i) => (
             <Box component="li" key={title} sx={{ display: "flex", gap: 1.5 }}>

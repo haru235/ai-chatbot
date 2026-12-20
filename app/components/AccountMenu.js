@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Box, Button, Divider, ListItemIcon, Menu, MenuItem } from "@mui/material";
-import { ArrowDropDown, DeleteForeverOutlined, Logout } from "@mui/icons-material";
+import { ArrowDropDown, DeleteForeverOutlined, Logout, PrivacyTipOutlined } from "@mui/icons-material";
 import ConfirmDialog from "./ConfirmDialog";
 
 // The signed-in user's name, with everything about the account in its menu.
@@ -32,6 +32,11 @@ export default function AccountMenu({ name, onSignOut, onDeleteAccount }) {
         <MenuItem onClick={choose(onSignOut)}>
           <ListItemIcon><Logout fontSize="small" /></ListItemIcon>
           Sign out
+        </MenuItem>
+        {/* In a new tab, so unsaved changes to the bot aren't lost */}
+        <MenuItem component="a" href="/privacy" target="_blank" onClick={() => setAnchor(null)}>
+          <ListItemIcon><PrivacyTipOutlined fontSize="small" /></ListItemIcon>
+          Privacy
         </MenuItem>
         <Divider />
         <MenuItem onClick={choose(() => setConfirming(true))} sx={{ color: "#ff8a80" }}>
