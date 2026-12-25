@@ -1,6 +1,6 @@
 import { supabase } from "@/app/api/clients";
 import { getEmbeddings } from "@/app/api/embedding";
-import { UserError, messageForUser } from "@/app/api/errors";
+import { UserError, isOutOfCredit, messageForUser } from "@/app/api/errors";
 import { streamJsonLines } from "@/app/api/stream";
 import { takeQuota } from "@/app/api/usage";
 import { LIMITS } from "@/app/limits";
@@ -58,7 +58,11 @@ export function saveKnowledge(user, prepare) {
         const { error: cleanupError } = await supabase.from("contexts").delete().eq("id", created.id);
         if (cleanupError) console.error("Couldn't remove the unfinished context:", cleanupError);
       }
-      send({ error: messageForUser(error, "Couldn't save that. Please try again.") });
+      send({
+        error: isOutOfCredit(error)
+          ? "Adding knowledge isn't available right now. Please try again later."
+          : messageForUser(error, "Couldn't save that. Please try again."),
+      });
     }
   });
 }

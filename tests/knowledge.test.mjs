@@ -46,6 +46,16 @@ test("if saving fails, a new entry is removed and the reason stays private", asy
   assert.ok(log.some((q) => q.table === "contexts" && q.op === "delete" && q.filters[0][2] === "new1"));
 });
 
+test("when OpenAI is out of credit, saving says to come back later", async () => {
+  openai.embeddings.create = async () => { throw Object.assign(new Error("quota"), { status: 429, code: "insufficient_quota" }); };
+  const lines = await readLines(saveKnowledge({ uid: "u1" }, async (keep) => ({
+    context: keep({ id: "new1", kind: "text", created: true }),
+    pieces: PIECES,
+  })));
+  assert.equal(lines.at(-1).error, "Adding knowledge isn't available right now. Please try again later.");
+  assert.ok(log.some((q) => q.table === "contexts" && q.op === "delete" && q.filters[0][2] === "new1"));
+});
+
 test("text with nothing to search is refused", async () => {
   const lines = await readLines(saveKnowledge({ uid: "u1" }, async () => ({ context: { id: "c1" }, pieces: [{ content: "x", metadata: {} }] })));
   assert.equal(lines.at(-1).error, "No readable text was found.");
