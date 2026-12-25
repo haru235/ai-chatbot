@@ -131,6 +131,14 @@ Before you begin, ensure you have met the following requirements:
 
 8. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Tests
+
+```
+npm test
+```
+
+The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data. GitHub runs lint, the tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)).
+
 ## Usage
 
 1. Sign in using your Google account
