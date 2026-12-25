@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { readJsonLines, refusal } from "./apiClient";
 
 // The browser's Firebase connection: Google sign-in and the Firestore database
 // (chat history and bot setups). These values are public by design; the
@@ -17,19 +18,16 @@ const app = initializeApp({
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// fetch() with the signed-in user's token, which the API routes require
-async function authedFetch(url, options = {}) {
+// fetch() with the signed-in user's token, which the API routes require. A
+// `json` option is sent as the JSON body.
+async function authedFetch(url, { json, ...options } = {}) {
   const token = await auth.currentUser?.getIdToken();
-  return fetch(url, {
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  });
-}
-
-// The server's reason for refusing a request, as an error to throw
-async function refusal(response) {
-  const data = await response.json().catch(() => ({}));
-  return new Error(data.error || `Something went wrong (error ${response.status}).`);
+  const headers = { ...options.headers, Authorization: `Bearer ${token}` };
+  if (json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(json);
+  }
+  return fetch(url, { ...options, headers });
 }
 
 // Calls an API route and returns its JSON. Throws with the server's message if
@@ -40,40 +38,18 @@ export async function fetchJson(url, options) {
   return response.json();
 }
 
-// Posts to an API route (JSON, or a FormData upload) and reads its streamed
-// reply line by line (see readJsonLines). Throws with the server's message if
-// it refuses. An AbortSignal in options stops it (it then throws an AbortError).
-export async function postStream(url, body, onLine, { signal } = {}) {
-  const response = await authedFetch(url, body instanceof FormData
+// Posts JSON, or a FormData upload, to an API route, returning the response.
+// An AbortSignal in options stops it (it then throws an AbortError).
+export function post(url, body, { signal } = {}) {
+  return authedFetch(url, body instanceof FormData
     ? { method: "POST", body, signal }
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!response.ok) throw await refusal(response);
-  await readJsonLines(response, onLine);
+    : { method: "POST", json: body, signal });
 }
 
-// The API routes stream one JSON object per line. A line can arrive split
-// across chunks, so unfinished text waits for the next chunk.
-async function readJsonLines(response, onLine) {
-  const handle = (line) => {
-    if (!line.trim()) return;
-    try {
-      onLine(JSON.parse(line));
-    } catch (error) {
-      if (error instanceof SyntaxError) console.error("Unreadable line from the server:", line);
-      else throw error;
-    }
-  };
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop();
-    lines.forEach(handle);
-  }
-  handle(buffer + decoder.decode());
+// Posts to an API route and reads its streamed reply line by line (see
+// readJsonLines). Throws with the server's message if it refuses.
+export async function postStream(url, body, onLine, options) {
+  const response = await post(url, body, options);
+  if (!response.ok) throw await refusal(response);
+  await readJsonLines(response, onLine);
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Box, Link as MuiLink, Paper, ThemeProvider, Typography } from "@mui/material";
 import { darkTheme, mutedText } from "@/app/theme";
 
-const UPDATED = "December 19, 2026";
+const UPDATED = "December 25, 2026";
 
 function Outside({ href, children }) {
   return <MuiLink href={href} target="_blank" rel="noopener noreferrer">{children}</MuiLink>;
@@ -51,6 +51,7 @@ export default function PrivacyPolicy() {
               <li><strong>Your chat:</strong> your messages and your bot&apos;s replies. The sample coffee shop chat isn&apos;t saved.</li>
               <li><strong>Stats:</strong> the questions your bot was asked and whether it could answer them. Questions older than 90 days are removed the next time your bot is asked something.</li>
               <li><strong>Daily counts:</strong> how many messages and additions you made each day, for the daily limits.</li>
+              <li><strong>Your website bot:</strong> if you add your bot to your website, a copy of its setup, the sites you allowed and the limit you set for visitors.</li>
             </ul>
             <p>Your browser also keeps you signed in, and remembers if you closed the get started list.</p>
           </Section>
@@ -65,6 +66,18 @@ export default function PrivacyPolicy() {
               that it normally keeps it for up to 30 days to check for misuse. See{" "}
               <Outside href="https://developers.openai.com/api/docs/guides/your-data">OpenAI&apos;s data page</Outside>.
             </p>
+          </Section>
+
+          <Section title="If you chat with a ConvoCraft bot on another website">
+            <p>
+              The website&apos;s owner set up the bot. You don&apos;t sign in, and no cookies are used.
+            </p>
+            <ul>
+              <li>Your messages are sent to OpenAI to write the replies, as described above.</li>
+              <li>Your questions, and whether the bot could answer them, show in the owner&apos;s Stats for up to 90 days. Nothing else about you is stored with them, so leave personal details out of your questions. Your full conversation isn&apos;t stored.</li>
+              <li>Your chat is kept only in your browser tab, so it lasts while you move around the site and is gone when you close the tab.</li>
+              <li>If the owner limits messages per visitor, your IP address is turned into a code that can&apos;t be turned back into it, to count your messages for the day. Only the code is stored, and it&apos;s deleted after two days.</li>
+            </ul>
           </Section>
 
           <Section title="Who can see it">
@@ -86,7 +99,7 @@ export default function PrivacyPolicy() {
               <li><strong>One note, web page or file:</strong> delete it under Knowledge.</li>
               <li><strong>Your chat:</strong> use Clear chat in the chat window. The questions in Stats are separate.</li>
               <li><strong>Your stats:</strong> use the Clear stats button in the Stats tab.</li>
-              <li><strong>Everything:</strong> open the menu with your name and choose &quot;Delete my account&quot;. This deletes your sign-in, bot, knowledge, chat, stats and daily counts from the app. It can&apos;t be undone.</li>
+              <li><strong>Everything:</strong> open the menu with your name and choose &quot;Delete my account&quot;. This deletes your sign-in, bot, website bot, knowledge, chat, stats and daily counts from the app. It can&apos;t be undone.</li>
             </ul>
             <p>
               Copies in the companies&apos; backups and logs can last longer. Google, for example, says deleted sign-in data

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Button, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   useMediaQuery,
 } from "@mui/material";
-import { HelpOutlined } from "@mui/icons-material";
+import { Code, HelpOutlined } from "@mui/icons-material";
 import {
   GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
 } from "firebase/auth";
@@ -13,7 +13,8 @@ import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where,
   writeBatch,
 } from "firebase/firestore";
-import { auth, db, fetchJson, postStream } from "./firebase";
+import { auth, db, fetchJson, post, postStream } from "./firebase";
+import { chatBody, readReply } from "./apiClient";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
 import { LIMITS } from "./limits";
 import { darkTheme, mutedText, toggleSx } from "./theme";
@@ -22,6 +23,7 @@ import BotSettings from "./components/BotSettings";
 import ChatWindow from "./components/ChatWindow";
 import ConfirmDialog from "./components/ConfirmDialog";
 import EditNoteDialog from "./components/EditNoteDialog";
+import EmbedDialog from "./components/EmbedDialog";
 import GettingStarted from "./components/GettingStarted";
 import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
@@ -32,6 +34,13 @@ import StatsPanel from "./components/StatsPanel";
 import Welcome from "./components/Welcome";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
+
+// Which parts of the signed-in account have loaded
+const NOTHING_LOADED = { bot: false, contexts: false, messages: false };
+const withLoaded = (part) => (parts) => (parts[part] ? parts : { ...parts, [part]: true });
+
+// Remembers in this browser that the owner closed the get-started list
+const checklistKey = (uid) => `checklist-hidden:${uid}`;
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -48,11 +57,18 @@ export default function Home() {
   const [botNotice, setBotNotice] = useState(null); // { text, error }
   const [hasSavedBot, setHasSavedBot] = useState(false);
 
+  // The bot on the owner's own website: { id, sites, visitorLimit, enabled },
+  // or null if never turned on. `stale` when saving the setup reached
+  // Firestore but not the website copy.
+  const [embed, setEmbed] = useState(null);
+  const [embedOpen, setEmbedOpen] = useState(false);
+  const [embedStale, setEmbedStale] = useState(false);
+
   // The get-started list is for new accounts. Once the account's data has
   // loaded, it's "shown" if the bot or its knowledge isn't set up yet, and
   // "hidden" for good when every step is done or the owner closes it
   // (remembered in this browser). Clearing the chat later doesn't bring it back.
-  const [loaded, setLoaded] = useState({ bot: false, contexts: false, messages: false });
+  const [loaded, setLoaded] = useState(NOTHING_LOADED);
   const [checklistState, setChecklistState] = useState("undecided"); // "undecided", "shown" or "hidden"
 
   // Knowledge: the notes and web pages the user has added
@@ -94,7 +110,7 @@ export default function Home() {
       console.error("Error loading knowledge:", error);
       setContextsError(error.message);
     } finally {
-      setLoaded((parts) => (parts.contexts ? parts : { ...parts, contexts: true }));
+      setLoaded(withLoaded("contexts"));
     }
   }, []);
 
@@ -119,14 +135,17 @@ export default function Home() {
       setMessages([]);
       setContexts([]);
       setHasSavedBot(false);
-      setLoaded({ bot: false, contexts: false, messages: false });
+      setEmbed(null);
+      setEmbedOpen(false);
+      setEmbedStale(false);
+      setLoaded(NOTHING_LOADED);
       if (!signedIn) return;
-      setChecklistState(localStorage.getItem(`checklist-hidden:${signedIn.uid}`) === "1" ? "hidden" : "undecided");
+      setChecklistState(localStorage.getItem(checklistKey(signedIn.uid)) === "1" ? "hidden" : "undecided");
 
       const history = query(collection(db, "messages"), where("userId", "==", signedIn.uid), orderBy("timestamp", "asc"));
       stopMessages = onSnapshot(history, (snapshot) => {
         setMessages(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setLoaded((parts) => (parts.messages ? parts : { ...parts, messages: true }));
+        setLoaded(withLoaded("messages"));
       });
       getDoc(doc(db, "bots", signedIn.uid))
         .then((snapshot) => {
@@ -139,8 +158,11 @@ export default function Home() {
           console.error("Error loading the bot setup:", error);
           setBotNotice({ text: "Couldn't load your bot setup, so the defaults are shown.", error: true });
         })
-        .finally(() => setLoaded((parts) => ({ ...parts, bot: true })));
+        .finally(() => setLoaded(withLoaded("bot")));
       loadContexts();
+      fetchJson("/api/embed")
+        .then((data) => setEmbed(data.embed))
+        .catch((error) => console.error("Error loading the website settings:", error));
     });
     return () => {
       stopAuth();
@@ -160,13 +182,31 @@ export default function Home() {
       setSavedBot(bot);
       setBotForm(bot);
       setHasSavedBot(true);
-      setBotNotice({ text: "Saved. The chat uses this setup now." });
+      if (embed?.enabled) {
+        try {
+          await putEmbed({ bot });
+        } catch (error) {
+          console.error("Error updating the website bot:", error);
+          setEmbedStale(true);
+          setBotNotice({ text: "Saved, but your website still shows the previous setup. Open \"Add to your website\" to update it.", error: true });
+          return;
+        }
+      }
+      setBotNotice({ text: embed?.enabled ? "Saved. The chat here and on your website use this setup now." : "Saved. The chat uses this setup now." });
     } catch (error) {
       console.error("Error saving the bot setup:", error);
       setBotNotice({ text: "Couldn't save your bot setup. Please try again.", error: true });
     } finally {
       setBotSaving(false);
     }
+  };
+
+  // Changes the website bot (see EmbedDialog), returning its new settings
+  const putEmbed = async (changes) => {
+    const data = await fetchJson("/api/embed", { method: "PUT", json: changes });
+    setEmbed(data.embed);
+    setEmbedStale(false);
+    return data.embed;
   };
 
   // Adds, edits or refreshes knowledge, showing its progress. For
@@ -257,24 +297,17 @@ export default function Home() {
       if (!starter) setDraft("");
       setStreamingReply("");
 
-      let serverError = null;
-      await postStream("/api/chat", {
-        messages: [...history, userMessage].map(({ role, content }) => ({ role, content })),
-        query: text,
+      const response = await post("/api/chat", {
+        ...chatBody([...history, userMessage], text),
         ...(sample ? { sample: true } : { bot: { ...savedBot, logo: undefined } }), // the reply doesn't need the logo
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, // so the bot knows today's date here
-      }, (data) => {
-        if (data.type === "context") {
-          setSources((byReply) => ({ ...byReply, [replyRef.id]: data.documents }));
-        } else if (data.type === "content") {
-          reply += data.content;
-          setStreamingReply(reply);
-        } else if (data.error) {
-          serverError = data.error;
-        }
       }, { signal: control.signal });
-      if (serverError) throw new Error(serverError);
-      if (!reply) throw new Error("No reply came back. Please try again.");
+      await readReply(response, {
+        onText: (soFar) => {
+          reply = soFar;
+          setStreamingReply(soFar);
+        },
+        onContext: (documents) => setSources((byReply) => ({ ...byReply, [replyRef.id]: documents })),
+      });
     } catch (error) {
       if (control.signal.aborted) {
         if (!reply) setChatError("Stopped.");
@@ -347,7 +380,7 @@ export default function Home() {
       await fetchJson("/api/account", { method: "DELETE" });
       await deleteChatHistory(current.uid);
       await deleteDoc(doc(db, "bots", current.uid));
-      localStorage.removeItem(`checklist-hidden:${current.uid}`);
+      localStorage.removeItem(checklistKey(current.uid));
       await deleteUser(current);
       setAccountStatus({ text: "Your account and everything in it were deleted." });
     } catch (error) {
@@ -377,7 +410,7 @@ export default function Home() {
   const hideChecklist = () => {
     document.getElementById(`tab-${setupTab}`)?.focus(); // the button that had focus is about to go
     setChecklistState("hidden");
-    localStorage.setItem(`checklist-hidden:${user.uid}`, "1");
+    localStorage.setItem(checklistKey(user.uid), "1");
   };
 
   return (
@@ -528,6 +561,15 @@ export default function Home() {
                       {isSample ? "A ready-made example. Its chat isn't saved." : "Your bot on a website, as visitors see it."}
                       {" "}Click the bubble to chat.
                     </Typography>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<Code />}
+                      onClick={() => setEmbedOpen(true)}
+                      sx={{ ml: { sm: "auto" }, color: "#d1c4e9", borderColor: "rgba(179, 136, 255, 0.5)", "&:hover": { borderColor: "#b388ff" } }}
+                    >
+                      {embed?.enabled ? "On your website" : "Add to your website"}
+                    </Button>
                   </Box>
                   <SitePreview isSample={isSample} botName={activeBot.name} color={activeBot.color} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
                     <ChatWindow
@@ -591,6 +633,16 @@ export default function Home() {
           &quot;{deleting?.kind === "url" ? deleting?.source : deleting?.title}&quot; will be removed, and the chatbot
           won&apos;t use it anymore. This can&apos;t be undone.
         </ConfirmDialog>
+
+        {embedOpen && (
+          <EmbedDialog
+            embed={embed}
+            hasSavedBot={hasSavedBot}
+            stale={embedStale}
+            onSave={(changes) => putEmbed({ ...changes, bot: savedBot })}
+            onClose={() => setEmbedOpen(false)}
+          />
+        )}
 
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       </Box>

@@ -1,39 +1,29 @@
-// Security headers for every page and API route.
-//
-// The Content Security Policy lists where the page may load code and data
-// from: this site, Google sign-in and Firebase (Firestore and Auth). Images
-// in chat replies may come from any https site. Inline scripts and styles
-// stay allowed because Next.js and MUI's styles use them.
+import { BASE_POLICY, securityHeaders } from "./securityHeaders.mjs";
+
+// Security headers for every page and API route, except each bot's embed page
+// (/embed/<code>), which is made to be shown on owners' websites and gets its
+// own headers from proxy.js. Besides this site, pages may use Google sign-in
+// and Firebase (Firestore and Auth).
 const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "";
-const isDev = process.env.NODE_ENV !== "production";
+const firebaseAuth = authDomain ? ` https://${authDomain}` : "";
 
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://apis.google.com`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  `connect-src 'self' https://*.googleapis.com wss://*.googleapis.com${authDomain ? ` https://${authDomain}` : ""}`,
-  `frame-src https://accounts.google.com https://apis.google.com${authDomain ? ` https://${authDomain}` : ""}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'", // no other site may show the app in a frame
-].join("; ");
-
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  { key: "X-Frame-Options", value: "DENY" }, // frame-ancestors, for older browsers
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-];
+const headers = {
+  ...securityHeaders({
+    "script-src": `${BASE_POLICY["script-src"]} https://apis.google.com`,
+    "connect-src": `'self' https://*.googleapis.com wss://*.googleapis.com${firebaseAuth}`,
+    "frame-src": `https://accounts.google.com https://apis.google.com${firebaseAuth}`,
+  }),
+  "X-Frame-Options": "DENY", // frame-ancestors, for older browsers
+};
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{
+      source: "/((?!embed/).*)",
+      headers: Object.entries(headers).map(([key, value]) => ({ key, value })),
+    }];
   },
 };
 

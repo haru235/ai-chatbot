@@ -91,6 +91,16 @@ npm test
 
 The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data. GitHub runs lint, the tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)). It also applies the database migrations to an empty Postgres and checks the result ([`supabase/tests/smoke.sql`](supabase/tests/smoke.sql)).
 
+## Adding a bot to a website
+
+"Add to your website" next to the preview turns an owner's bot on for their own site and gives them one line to paste:
+
+```html
+<script src="https://<this site>/embed.js" data-bot="<code>" async></script>
+```
+
+[`public/embed.js`](public/embed.js) adds a frame in the page's corner showing [`/embed/<code>`](app/embed/[id]/page.js), the bot's chat bubble. Visitors don't sign in: their messages go to [`/api/embed/<code>/chat`](app/api/embed/[id]/chat/route.js), count toward the owner's daily messages (and toward a per-visitor share, if the owner set one) and show in the owner's Stats. The bot's settings live in the `published_bots` table, with a copy of the setup that's updated when the owner saves it. If the owner lists their sites, [`proxy.js`](proxy.js) gives the embed page a `frame-ancestors` rule so browsers won't show it anywhere else.
+
 ## Automatic deploys
 
 Vercel deploys the app. When a push to `main` passes the checks, GitHub also:

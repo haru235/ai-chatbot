@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSignedInUser } from "@/app/api/auth";
 import { supabase } from "@/app/api/clients";
+import { jsonError, signInFirst } from "@/app/api/http";
+import { isContextId } from "@/app/api/knowledge";
 
 // The list is per user and changes often, so never cache it
 export const dynamic = "force-dynamic";
@@ -9,7 +11,7 @@ export const dynamic = "force-dynamic";
 // pieces each one has. Editing and refreshing go through /api/addContext.
 export async function GET(req) {
   const user = await getSignedInUser(req);
-  if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (!user) return signInFirst();
 
   const { data, error } = await supabase
     .from("contexts")
@@ -19,7 +21,7 @@ export async function GET(req) {
 
   if (error) {
     console.error("Error listing contexts:", error);
-    return NextResponse.json({ error: "Couldn't load your knowledge." }, { status: 500 });
+    return jsonError("Couldn't load your knowledge.", 500);
   }
 
   const contexts = data.map(({ documents, ...context }) => ({
@@ -33,10 +35,10 @@ export async function GET(req) {
 // searchable pieces go with it (the database cascades the delete).
 export async function DELETE(req) {
   const user = await getSignedInUser(req);
-  if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (!user) return signInFirst();
 
   const id = new URL(req.url).searchParams.get("id");
-  if (!/^[0-9a-f-]{36}$/i.test(id || "")) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (!isContextId(id)) return jsonError("Not found.", 404);
 
   const { data, error } = await supabase
     .from("contexts")
@@ -47,8 +49,8 @@ export async function DELETE(req) {
 
   if (error) {
     console.error("Error deleting context:", error);
-    return NextResponse.json({ error: "Couldn't delete it. Please try again." }, { status: 500 });
+    return jsonError("Couldn't delete it. Please try again.", 500);
   }
-  if (!data.length) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (!data.length) return jsonError("Not found.", 404);
   return NextResponse.json({ ok: true });
 }

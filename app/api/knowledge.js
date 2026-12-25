@@ -67,6 +67,11 @@ export function saveKnowledge(user, prepare) {
   });
 }
 
+// Whether a string could be a context id (a UUID), before asking the database
+export function isContextId(id) {
+  return typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id);
+}
+
 // The user's own context with this id
 export async function getOwnContext(id, userId) {
   const { data, error } = await supabase

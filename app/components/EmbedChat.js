@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Fab, ThemeProvider } from "@mui/material";
+import { ChatBubble } from "@mui/icons-material";
+import { LIMITS } from "@/app/limits";
+import { chatBody, readReply } from "@/app/apiClient";
+import { brandButtonSx, darkTheme } from "@/app/theme";
+import ChatWindow from "./ChatWindow";
+
+// Tells public/embed.js on the owner's page how big to make the frame:
+// "hidden" (no bot), "closed" (just the bubble) or "open" (the chat)
+const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*");
+
+// Kept only in this tab (sessionStorage), so the chat survives moving between
+// the owner's pages and is gone when the visitor closes the tab. A browser
+// that blocks storage just doesn't keep it.
+function load(key, fallback) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function store(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // not kept
+  }
+}
+
+// The bubble and chat window for a visitor of a bot on its owner's website.
+// The window fills the frame, which embed.js sizes and places on the page.
+export default function EmbedChat({ id, bot }) {
+  const key = `convocraft:${id}`;
+  const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [streamingReply, setStreamingReply] = useState(null);
+  const [error, setError] = useState("");
+  const replyControl = useRef(null);
+  const bubble = useRef(null);
+
+  // Restore this tab's chat once on the visitor's side, where storage is
+  useEffect(() => {
+    const saved = load(key, {});
+    /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage only exists in the browser */
+    setMessages(Array.isArray(saved.messages) ? saved.messages : []);
+    setOpen(saved.open === true);
+    setReady(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [key]);
+
+  useEffect(() => {
+    if (!ready) return;
+    store(key, { messages, open });
+    // The frame is transparent around the bubble only if its color scheme
+    // matches the owner's page (usually light); the open chat is dark.
+    document.documentElement.style.colorScheme = open ? "dark" : "normal";
+    tellPage(bot ? (open ? "open" : "closed") : "hidden");
+  }, [ready, key, messages, open, bot]);
+
+  if (!bot || !ready) return <Transparent />;
+
+  const close = () => {
+    setOpen(false);
+    setTimeout(() => bubble.current?.focus()); // so keyboard users don't lose their place
+  };
+
+  // Sends the draft, or the starter question clicked, and streams the reply
+  const send = async (starter) => {
+    const text = starter ?? draft.trim();
+    if (!text || busy) return;
+    if (text.length > LIMITS.messageChars) return setError(`Messages can be up to ${LIMITS.messageChars} characters.`);
+    const history = [...messages, { role: "user", content: text }];
+    setMessages(history);
+    if (!starter) setDraft("");
+    setBusy(true);
+    setError("");
+    setStreamingReply("");
+    const control = new AbortController();
+    replyControl.current = control;
+    let reply = "";
+    try {
+      const response = await fetch(`/api/embed/${encodeURIComponent(id)}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chatBody(history, text)),
+        signal: control.signal,
+      });
+      await readReply(response, {
+        onText: (soFar) => {
+          reply = soFar;
+          setStreamingReply(soFar);
+        },
+      });
+    } catch (failure) {
+      if (control.signal.aborted) {
+        if (!reply) setError("Stopped.");
+      } else {
+        setError(failure.message);
+      }
+    } finally {
+      replyControl.current = null;
+      if (reply) setMessages((list) => [...list, { role: "assistant", content: reply.slice(0, LIMITS.replyChars) }]);
+      setStreamingReply(null);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ThemeProvider theme={darkTheme}>
+      <Transparent />
+      {open ? (
+        <ChatWindow
+          bot={bot}
+          messages={messages}
+          streamingReply={streamingReply}
+          error={error}
+          isLoading={busy}
+          isPhone // fills the frame
+          draft={draft}
+          onDraftChange={setDraft}
+          onSend={send}
+          onStop={() => replyControl.current?.abort()}
+          onClear={() => {
+            setMessages([]);
+            setError("");
+          }}
+          onClose={close}
+        />
+      ) : (
+        <Fab
+          ref={bubble}
+          onClick={() => setOpen(true)}
+          aria-label={`Chat with ${bot.name}`}
+          sx={{ position: "fixed", right: 16, bottom: 16, ...brandButtonSx(bot.color) }}
+        >
+          <ChatBubble />
+        </Fab>
+      )}
+    </ThemeProvider>
+  );
+}
+
+// Lets the owner's page show through around the bubble
+function Transparent() {
+  return <style>{"html, body { background: transparent !important; overflow: hidden; }"}</style>;
+}

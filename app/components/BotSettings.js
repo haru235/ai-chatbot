@@ -3,8 +3,9 @@
 import { Box, Button, FormControlLabel, Switch, TextField, Typography } from "@mui/material";
 import { cleanBot, parseColor } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
-import { errorText, fieldSx, mutedText, purpleButtonSx } from "@/app/theme";
+import { fieldSx, mutedText, purpleButtonSx } from "@/app/theme";
 import LookSettings from "./LookSettings";
+import Notice from "./Notice";
 
 // The "Your bot" tab: who the bot is, what it does when it doesn't know, and
 // how its chat looks. Edits stay in the form until saved. Until then the chat
@@ -104,11 +105,7 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
           </Button>
         )}
         {/* "Saved" goes away once there's something new to save */}
-        {notice && (notice.error || !changed) && (
-          <Typography role={notice.error ? "alert" : "status"} variant="body2" sx={{ flex: 1, minWidth: 160, ...(notice.error ? errorText : { color: "#b9f6ca" }) }}>
-            {notice.text}
-          </Typography>
-        )}
+        {(notice?.error || !changed) && <Notice notice={notice} sx={{ flex: 1, minWidth: 160 }} />}
       </Box>
     </Box>
   );

@@ -15,6 +15,7 @@ export default function HelpDialog({ open, onClose }) {
           <li>Under &quot;Look&quot;, pick your brand color, add a logo and suggest questions visitors can click.</li>
           <li>Click the chat bubble in the preview and talk to it like a visitor would.</li>
           <li>&quot;Why this answer?&quot; under a reply shows what it found in its knowledge. &quot;Stats&quot; shows which questions it couldn&apos;t cover.</li>
+          <li>When it&apos;s ready, &quot;Add to your website&quot; next to the preview gives you a line of code to paste into your own site.</li>
         </Typography>
         <Typography variant="body2" sx={{ color: "#e1bee7", mt: 2 }}>
           Each account can send {LIMITS.messagesPerDay} messages and add or edit {LIMITS.additionsPerDay} notes, web pages or files a day.

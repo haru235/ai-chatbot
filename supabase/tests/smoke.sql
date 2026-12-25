@@ -27,6 +27,23 @@ begin
   insert into chat_events (user_id, question, matches, best_match, answered) values ('test-user', 'Hi?', 0, null, false);
   assert (select count(*) from chat_events where user_id = 'test-user') = 1, 'stats saved';
 
+  -- Website bots: one per owner, found by their public code
+  insert into published_bots (id, user_id, bot, sites, visitor_limit)
+    values ('abc123', 'test-user', '{"name": "Helper"}', '{example.com}', 5);
+  assert (select bot->>'name' from published_bots where id = 'abc123' and enabled) = 'Helper', 'website bot saved';
+  begin
+    insert into published_bots (id, user_id, bot) values ('other', 'test-user', '{}');
+    raise exception 'a second website bot for one owner was allowed';
+  exception when unique_violation then
+    null;
+  end;
+  begin
+    update published_bots set visitor_limit = 0 where id = 'abc123';
+    raise exception 'a visitor limit of 0 was allowed';
+  exception when check_violation then
+    null;
+  end;
+
   -- Unknown kinds of knowledge are refused
   begin
     insert into contexts (user_id, kind) values ('test-user', 'video');

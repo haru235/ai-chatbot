@@ -1,4 +1,5 @@
 import { openai, supabase } from "@/app/api/clients";
+import { daysAgo } from "@/app/utils";
 
 // Stats about the questions each bot gets (supabase/migrations/*_chat_stats.sql).
 
@@ -56,7 +57,7 @@ export async function recordQuestion(userId, { question, documents, reply, compl
       answered: verdict ? verdict === "answered" : null,
     });
     if (error) throw error;
-    const cutoff = new Date(Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const cutoff = daysAgo(KEEP_DAYS).toISOString();
     const { error: pruneError } = await supabase.from("chat_events").delete().eq("user_id", userId).lt("created_at", cutoff);
     if (pruneError) throw pruneError;
   } catch (error) {
@@ -76,7 +77,7 @@ export async function clearQuestions(userId) {
 // matched it and the reply answered it; where the reply wasn't judged, the
 // match alone decides. The page groups them by its own time zone.
 export async function recentQuestions(userId) {
-  const since = new Date(Date.now() - STATS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const since = daysAgo(STATS_DAYS).toISOString();
   const { data, error } = await supabase
     .from("chat_events")
     .select("question, matches, answered, created_at")

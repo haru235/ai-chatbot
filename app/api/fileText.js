@@ -20,6 +20,8 @@ const FILE_TYPES = {
 };
 const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 
+export const FILE_TOO_BIG = `Files can be up to ${LIMITS.fileBytes / 1024 / 1024} MB.`;
+
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Reads an uploaded file. Word documents and PDFs keep their headings, so
@@ -44,7 +46,7 @@ export async function piecesFromFile(file) {
     );
   }
   if (file.size > LIMITS.fileBytes) {
-    throw new UserError(`Files can be up to ${LIMITS.fileBytes / 1024 / 1024} MB.`);
+    throw new UserError(FILE_TOO_BIG);
   }
 
   const title = name.replace(/\.[^.]+$/, "");
@@ -70,8 +72,7 @@ export async function piecesFromFile(file) {
         ? "That PDF couldn't be read. It may be damaged or password-protected."
         : "That Word file couldn't be read. Is it a .docx file that opens in Word?");
     }
-    // The title block is the file name, not the file's text
-    const length = blocks.slice(1).reduce((n, block) => n + block.text.length, 0);
+    const length = textLength(blocks);
 
     // A PDF with no text is a scan: its text is read from the pictures
     if (extension === "pdf" && length === 0) {
@@ -94,9 +95,15 @@ export async function piecesFromFile(file) {
 async function recognizedPieces(bytes, mimeType, name, title) {
   const markdown = await recognizeText(bytes, mimeType, name);
   const blocks = markdownBlocks(markdown, title);
-  const length = blocks.slice(1).reduce((n, block) => n + block.text.length, 0);
+  const length = textLength(blocks);
   if (length === 0) throw new UserError("No text could be read in that file. Is the writing clear and the right way up?");
   return checkedPieces(length, [...documentsFromPage(blocks, name)]);
+}
+
+// How much text there is in blocks. The first, the title, is the file name,
+// not the file's text.
+function textLength(blocks) {
+  return blocks.slice(1).reduce((n, block) => n + block.text.length, 0);
 }
 
 function checkedPieces(length, pieces) {

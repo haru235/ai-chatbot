@@ -57,3 +57,4 @@ export const progressSx = {
 export const cardSx = { bgcolor: "rgba(124, 77, 255, 0.1)", borderRadius: "10px" };
 export const mutedText = { color: "#b3b3b3" };
 export const errorText = { color: "#ff8a80" };
+export const successText = { color: "#b9f6ca" };

@@ -90,9 +90,10 @@ function CopyButton({ text }) {
 // there, because the blurred panel around the preview would otherwise hold
 // the full-screen window. It's drawn in the bot's brand color and neutral grays,
 // not in the app's own purple. onSend sends the draft, or the starter question
-// it's given.
+// it's given. hasSources(id) says whether a reply offers "Why this answer?"
+// (none do unless it's given).
 export default function ChatWindow({
-  bot, messages, hasSources, onShowSources, streamingReply, error, isLoading, isPhone,
+  bot, messages, hasSources = () => false, onShowSources, streamingReply, error, isLoading, isPhone,
   draft, onDraftChange, onSend, onStop, onClear, onClose,
 }) {
   // The list and message box, once they're on the page. On phones the window

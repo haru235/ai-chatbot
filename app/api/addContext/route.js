@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
 import { getSignedInUser } from "@/app/api/auth";
 import { documentsFromNote, documentsFromPage } from "@/app/api/chunking";
 import { UserError } from "@/app/api/errors";
+import { jsonError, readJsonBody, signInFirst, unreadable } from "@/app/api/http";
 import { processHTML } from "@/app/api/htmlToText";
-import { findOrCreateContext, getOwnContext, saveKnowledge } from "@/app/api/knowledge";
+import { findOrCreateContext, getOwnContext, isContextId, saveKnowledge } from "@/app/api/knowledge";
 import { fetchWebPage } from "@/app/api/safeFetch";
 import { LIMITS } from "@/app/limits";
 import { isValidHttpUrl } from "@/app/utils";
@@ -13,31 +13,22 @@ import { isValidHttpUrl } from "@/app/utils";
 // fresh copy of the page for a web page. Streams progress (see saveKnowledge).
 export async function POST(req) {
   const user = await getSignedInUser(req);
-  if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (!user) return signInFirst();
 
-  let body;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "That request couldn't be read." }, { status: 400 });
-  }
+  const body = await readJsonBody(req);
+  if (!body) return unreadable();
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const isUrl = body.isUrl === true;
   const contextId = body.contextId ?? null;
-  if (contextId !== null && !/^[0-9a-f-]{36}$/i.test(String(contextId))) {
-    return NextResponse.json({ error: "That knowledge no longer exists." }, { status: 404 });
-  }
+  if (contextId !== null && !isContextId(contextId)) return jsonError("That knowledge no longer exists.", 404);
   if (!isUrl && text.length > LIMITS.noteChars) {
-    return NextResponse.json(
-      { error: `Notes can be up to ${LIMITS.noteChars.toLocaleString("en-US")} characters. Try splitting it into smaller notes.` },
-      { status: 400 }
-    );
+    return jsonError(`Notes can be up to ${LIMITS.noteChars.toLocaleString("en-US")} characters. Try splitting it into smaller notes.`, 400);
   }
   if (!contextId && !text) {
-    return NextResponse.json({ error: isUrl ? "Enter a web page address." : "Please enter some text." }, { status: 400 });
+    return jsonError(isUrl ? "Enter a web page address." : "Please enter some text.", 400);
   }
   if (!contextId && isUrl && !isValidHttpUrl(text)) {
-    return NextResponse.json({ error: "That address should start with http:// or https://." }, { status: 400 });
+    return jsonError("That address should start with http:// or https://.", 400);
   }
 
   return saveKnowledge(user, async (keep) => {

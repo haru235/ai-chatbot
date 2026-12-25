@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getSignedInUser } from "@/app/api/auth";
 import { messageForUser } from "@/app/api/errors";
-import { piecesFromFile } from "@/app/api/fileText";
+import { FILE_TOO_BIG, piecesFromFile } from "@/app/api/fileText";
+import { jsonError, signInFirst } from "@/app/api/http";
 import { findOrCreateContext, saveKnowledge } from "@/app/api/knowledge";
 import { LIMITS } from "@/app/limits";
 
@@ -11,23 +11,21 @@ import { LIMITS } from "@/app/limits";
 // progress (see saveKnowledge).
 export async function POST(req) {
   const user = await getSignedInUser(req);
-  if (!user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (!user) return signInFirst();
 
   // Refuse oversized uploads before reading them
   const declared = Number(req.headers.get("content-length") || 0);
   if (declared > LIMITS.fileBytes + 64 * 1024) {
-    return NextResponse.json({ error: `Files can be up to ${LIMITS.fileBytes / 1024 / 1024} MB.` }, { status: 413 });
+    return jsonError(FILE_TOO_BIG, 413);
   }
 
   let file;
   try {
     file = (await req.formData()).get("file");
   } catch {
-    return NextResponse.json({ error: "That upload couldn't be read." }, { status: 400 });
+    return jsonError("That upload couldn't be read.", 400);
   }
-  if (!file || typeof file === "string") {
-    return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
-  }
+  if (!file || typeof file === "string") return jsonError("Choose a file to upload.", 400);
 
   // Read the file first, so a file that can't be used doesn't count toward
   // the daily limit or leave anything behind. Scans and photos are only
@@ -38,7 +36,7 @@ export async function POST(req) {
     ({ title, pieces, recognize } = await piecesFromFile(file));
   } catch (error) {
     console.error("Error reading an upload:", error);
-    return NextResponse.json({ error: messageForUser(error, "That file couldn't be read.") }, { status: 400 });
+    return jsonError(messageForUser(error, "That file couldn't be read."), 400);
   }
 
   return saveKnowledge(user, async (keep) => {

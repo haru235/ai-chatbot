@@ -8,6 +8,7 @@ import { Add, DeleteOutlined, Description, Edit, Language, Notes, Refresh, Uploa
 import { LIMITS } from "@/app/limits";
 import { describeSource, isValidHttpUrl } from "@/app/utils";
 import { cardSx, errorText, fieldSx, mutedText, outlineColor, progressSx, purpleButtonSx, toggleSx } from "@/app/theme";
+import Notice from "./Notice";
 
 const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"];
 const KIND_ICONS = { url: Language, file: Description, text: Notes };
@@ -146,15 +147,7 @@ export default function KnowledgePanel({
         {busy ? "Saving…" : "Add to knowledge"}
       </Button>
       {progress > 0 && <LinearProgress variant="determinate" value={progress} sx={{ mb: 2, ...progressSx }} />}
-      {shownMessage && (
-        <Typography
-          role={shownMessage.error ? "alert" : "status"}
-          variant="body2"
-          sx={{ mb: 2, ...(shownMessage.error ? errorText : { color: "#b9f6ca" }) }}
-        >
-          {shownMessage.text}
-        </Typography>
-      )}
+      <Notice notice={shownMessage} sx={{ mb: 2 }} />
 
       {loadError && (
         <Typography variant="body2" sx={{ ...errorText, mb: 2 }}>
