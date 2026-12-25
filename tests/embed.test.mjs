@@ -3,7 +3,7 @@ import { beforeEach, mock, test } from "node:test";
 import { GET, PUT } from "@/app/api/embed/route";
 import { POST as visitorChat } from "@/app/api/embed/[id]/chat/route";
 import { DELETE as deleteAccount } from "@/app/api/account/route";
-import { embedPageHeaders, visitorId } from "@/app/api/embed";
+import { embedPageHeaders, hasMessagesLeft, visitorId } from "@/app/api/embed";
 import { cleanSites, frameAncestors, parseSite } from "@/app/embedSites";
 import { log, openai, resetFakes, streamOf, supabase } from "@/app/api/clients";
 import { dropAfterTasks, runAfterTasks } from "next/server";
@@ -149,6 +149,29 @@ test("a visitor's own share is checked first, so they can't use up the owner's m
   // Old visitor counts are cleared up afterwards
   await runAfterTasks();
   assert.ok(log.some((q) => q.table === "usage_counts" && q.op === "delete"));
+});
+
+test("the bubble only shows while there are messages left today", async () => {
+  const req = { headers: new Headers({ "x-forwarded-for": "203.0.113.7" }) };
+  const visitor = visitorId("abc123", req);
+  const left = (rows, visitorLimit = null) => {
+    supabase.handle = () => ({ data: rows });
+    return hasMessagesLeft("abc123", { ...PUBLISHED, visitor_limit: visitorLimit }, req);
+  };
+  const owner = (count) => ({ user_id: "owner1", kind: "message", count });
+  const mine = (count) => ({ user_id: visitor, kind: "embed-message", count });
+
+  assert.equal(await left([]), true);
+  assert.equal(await left([owner(49)]), true);
+  assert.equal(await left([owner(50)]), false);
+  assert.equal(await left([{ user_id: "owner1", kind: "addition", count: 50 }]), true);
+  assert.equal(await left([mine(2)], 3), true);
+  assert.equal(await left([mine(3)], 3), false);
+  assert.equal(await left([mine(3)]), true); // the owner has since removed the visitor limit
+  assert.ok(!log.some((q) => q.rpc === "use_quota")); // looking doesn't use one up
+
+  supabase.handle = () => ({ data: null, error: { message: "down" } });
+  assert.equal(await hasMessagesLeft("abc123", PUBLISHED, req), true);
 });
 
 test("visitors are counted by a hash of their address, different for each bot", () => {

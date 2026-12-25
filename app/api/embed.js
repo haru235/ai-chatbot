@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { supabase } from "@/app/api/clients";
 import { frameAncestors } from "@/app/embedSites";
+import { LIMITS } from "@/app/limits";
 import { daysAgo } from "@/app/utils";
 import { securityHeaders } from "@/securityHeaders.mjs";
 
@@ -46,6 +47,26 @@ export function visitorId(botId, req) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "convocraft";
   return `visitor:${createHmac("sha256", key).update(`${botId}:${ip}`).digest("base64url").slice(0, 32)}`;
+}
+
+// Whether this visitor can still get an answer from this bot today: neither
+// the owner's daily messages nor the visitor's own share is used up. Only
+// looks; sending a message is what counts (takeQuota). If the counts can't be
+// read it says yes, and the chat itself explains any problem.
+export async function hasMessagesLeft(id, published, req) {
+  const visitor = visitorId(id, req);
+  const { data, error } = await supabase
+    .from("usage_counts")
+    .select("user_id, kind, count")
+    .eq("day", daysAgo(0).toISOString().slice(0, 10))
+    .in("user_id", [published.user_id, visitor]);
+  if (error) {
+    console.error("Couldn't check the messages left:", error);
+    return true;
+  }
+  const used = (userId, kind) => data.find((row) => row.user_id === userId && row.kind === kind)?.count ?? 0;
+  if (used(published.user_id, "message") >= LIMITS.messagesPerDay) return false;
+  return !published.visitor_limit || used(visitor, "embed-message") < published.visitor_limit;
 }
 
 // Deletes visitors' daily counts from before yesterday: they only matter for

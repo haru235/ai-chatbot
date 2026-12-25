@@ -32,6 +32,7 @@ import SitePreview from "./components/SitePreview";
 import SourcesDialog from "./components/SourcesDialog";
 import StatsPanel from "./components/StatsPanel";
 import Welcome from "./components/Welcome";
+import useClosing from "./components/useClosing";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
 
@@ -84,6 +85,7 @@ export default function Home() {
   // Chat: saved history for the user's bot; the sample's chat is kept only in this tab
   const [previewMode, setPreviewMode] = useState("mine"); // "mine" or "sample"
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatClosing, closeChat] = useClosing(() => setChatOpen(false));
   const [messages, setMessages] = useState([]);
   const [sampleMessages, setSampleMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -571,7 +573,7 @@ export default function Home() {
                       {embed?.enabled ? "On your website" : "Add to your website"}
                     </Button>
                   </Box>
-                  <SitePreview isSample={isSample} bot={activeBot} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
+                  <SitePreview isSample={isSample} bot={activeBot} chatOpen={chatOpen} onToggleChat={() => (chatOpen ? closeChat() : setChatOpen(true))}>
                     <ChatWindow
                       bot={activeBot}
                       messages={activeMessages}
@@ -581,13 +583,14 @@ export default function Home() {
                       error={chatError}
                       isLoading={chatBusy}
                       isPhone={isPhone}
-                      animateOpen
+                      animated
+                      closing={chatClosing}
                       draft={draft}
                       onDraftChange={setDraft}
                       onSend={handleSend}
                       onStop={() => replyControl.current?.abort()}
                       onClear={() => (isSample ? handleClearChat() : setConfirmClear(true))}
-                      onClose={() => setChatOpen(false)}
+                      onClose={closeChat}
                     />
                   </SitePreview>
                 </Grid>

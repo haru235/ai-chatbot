@@ -91,10 +91,11 @@ function CopyButton({ text }) {
 // the full-screen window. It's drawn in the bot's brand color and neutral grays,
 // not in the app's own purple. onSend sends the draft, or the starter question
 // it's given. hasSources(id) says whether a reply offers "Why this answer?"
-// (none do unless it's given). animateOpen grows the window out of the bubble's
-// corner; on owners' websites public/embed.js does that to the whole frame.
+// (none do unless it's given). animated grows the window out of the bubble's
+// corner, and back into it while closing is true; on owners' websites
+// public/embed.js does that to the whole frame.
 export default function ChatWindow({
-  bot, messages, hasSources = () => false, onShowSources, streamingReply, error, isLoading, isPhone, animateOpen = false,
+  bot, messages, hasSources = () => false, onShowSources, streamingReply, error, isLoading, isPhone, animated = false, closing = false,
   draft, onDraftChange, onSend, onStop, onClear, onClose,
 }) {
   // The list and message box, once they're on the page. On phones the window
@@ -179,10 +180,11 @@ export default function ChatWindow({
           overflow: "hidden",
           bgcolor: "#1e1e1e",
           zIndex: 1300,
-          ...(animateOpen && {
+          ...(animated && {
             transformOrigin: "bottom right",
-            animation: "grow-in 0.22s cubic-bezier(0.2, 0, 0, 1)",
+            animation: closing ? "shrink-out 0.16s ease-in forwards" : "grow-in 0.22s cubic-bezier(0.2, 0, 0, 1)",
             "@keyframes grow-in": { from: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
+            "@keyframes shrink-out": { to: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
             "@media (prefers-reduced-motion: reduce)": { animation: "none" },
           }),
         }}

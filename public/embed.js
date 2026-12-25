@@ -33,14 +33,15 @@
     frame.style.cssText = base + size;
   }
 
-  // The chat grows out of the bubble's corner. The whole frame moves, not the
+  // The chat grows out of the bubble's corner, and back into it. The whole frame moves, not the
   // chat inside it, so its shadow and rounded corners move along.
-  function growIn() {
+  var small = { opacity: 0, transform: "translateY(16px) scale(0.9)" };
+  var full = { opacity: 1, transform: "none" };
+  var animation = null;
+  function animate(from, to, options) {
     if (!frame.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    frame.animate(
-      [{ opacity: 0, transform: "translateY(16px) scale(0.9)" }, { opacity: 1, transform: "none" }],
-      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" }
-    );
+    if (animation) animation.cancel();
+    animation = frame.animate([from, to], options);
   }
 
   // The bubble's hover text, to its left. The frame says when, as only it sees
@@ -69,13 +70,16 @@
   window.addEventListener("message", function (event) {
     if (event.source !== frame.contentWindow) return;
     var next = event.data && event.data.convocraft;
+    // The frame says "closed" once this is over; it stays faded out until then
+    if (next === "closing" && state === "open") animate(full, small, { duration: 160, easing: "ease-in", fill: "forwards" });
     if (next === "open" || next === "closed" || next === "hidden") {
       // Not when a chat left open on the last page comes back ("hidden" to "open")
       var clicked = state === "closed" && next === "open";
       state = next;
       layout();
       hideLabel();
-      if (clicked) growIn();
+      if (animation) animation.cancel();
+      if (clicked) animate(small, full, { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" });
     }
     var text = event.data && event.data.convocraftLabel;
     if (text === "") hideLabel();

@@ -7,9 +7,11 @@ import { chatBody, readReply } from "@/app/apiClient";
 import { darkTheme } from "@/app/theme";
 import BubbleButton from "./BubbleButton";
 import ChatWindow from "./ChatWindow";
+import useClosing from "./useClosing";
 
 // Tells public/embed.js on the owner's page how big to make the frame:
-// "hidden" (no bot), "closed" (just the bubble) or "open" (the chat)
+// "hidden" (no bot), "closed" (just the bubble), "open" (the chat) or "closing" (the
+// chat, on its way out)
 const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*");
 // Has it show the bubble's hover text on the page, as the frame is only as big
 // as the bubble. (Widening the frame would move the bubble under the mouse.)
@@ -63,15 +65,21 @@ export default function EmbedChat({ id, bot }) {
     // The frame is transparent around the bubble only if its color scheme
     // matches the owner's page (usually light); the open chat is dark.
     document.documentElement.style.colorScheme = open ? "dark" : "normal";
-    tellPage(bot ? (open ? "open" : "closed") : "hidden");
-  }, [ready, key, messages, open, bot]);
+  }, [ready, key, messages, open]);
 
-  if (!bot || !ready) return <Transparent />;
-
-  const close = () => {
+  const [closing, close] = useClosing(() => {
     setOpen(false);
     setTimeout(() => bubble.current?.focus()); // so keyboard users don't lose their place
-  };
+  });
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!bot) tellPage("hidden");
+    else if (open) tellPage(closing ? "closing" : "open");
+    else tellPage("closed");
+  }, [ready, bot, open, closing]);
+
+  if (!bot || !ready) return <Transparent />;
 
   // Sends the draft, or the starter question clicked, and streams the reply
   const send = async (starter) => {

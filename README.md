@@ -99,7 +99,7 @@ The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-i
 <script src="https://<this site>/embed.js" data-bot="<code>" async></script>
 ```
 
-[`public/embed.js`](public/embed.js) adds a frame in the page's corner showing [`/embed/<code>`](app/embed/[id]/page.js), the bot's chat bubble. Visitors don't sign in: their messages go to [`/api/embed/<code>/chat`](app/api/embed/[id]/chat/route.js), count toward the owner's daily messages (and toward a per-visitor share, if the owner set one) and show in the owner's Stats. The bot's settings live in the `published_bots` table, with a copy of the setup that's updated when the owner saves it. If the owner lists their sites, [`proxy.js`](proxy.js) gives the embed page a `frame-ancestors` rule so browsers won't show it anywhere else.
+[`public/embed.js`](public/embed.js) adds a frame in the page's corner showing [`/embed/<code>`](app/embed/[id]/page.js), the bot's chat bubble. Visitors don't sign in: their messages go to [`/api/embed/<code>/chat`](app/api/embed/[id]/chat/route.js), count toward the owner's daily messages (and toward a per-visitor share, if the owner set one) and show in the owner's Stats. Once those run out, the bubble stays hidden on pages opened later that day. The bot's settings live in the `published_bots` table, with a copy of the setup that's updated when the owner saves it. If the owner lists their sites, [`proxy.js`](proxy.js) gives the embed page a `frame-ancestors` rule so browsers won't show it anywhere else.
 
 ## Automatic deploys
 

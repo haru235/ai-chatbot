@@ -138,7 +138,8 @@ export default function EmbedDialog({ embed, hasSavedBot, stale, onSave, onClose
             <Heading>2. Daily messages</Heading>
             <Typography variant="body2" sx={{ ...mutedText, mb: 0.5 }}>
               Your account can send {LIMITS.messagesPerDay} messages a day, shared by your site&apos;s visitors and your
-              own previews. The count resets at midnight UTC.
+              own previews. The count resets at midnight UTC. Until then, the bubble doesn&apos;t show on pages opened after
+              they run out.
             </Typography>
             <RadioGroup value={limitMode} onChange={(e) => setLimitMode(e.target.value)} aria-label="Daily messages per visitor">
               <FormControlLabel value="all" control={<Radio color="secondary" />} label="Any visitor can use all of them" />
