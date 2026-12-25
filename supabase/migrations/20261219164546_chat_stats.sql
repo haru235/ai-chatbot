@@ -1,5 +1,5 @@
 -- ConvoCraft: stats about the questions a bot gets.
--- Run once in Supabase > SQL Editor. Safe to run again.
+-- Applied automatically when pushed to main (see the README). Safe to run again.
 --
 -- One row per question asked of a user's own bot (not the built-in sample):
 -- the question, how many knowledge pieces matched it, the best match, and

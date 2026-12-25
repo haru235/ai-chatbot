@@ -1,6 +1,6 @@
 import { openai, supabase } from "@/app/api/clients";
 
-// Stats about the questions each bot gets (supabase/chat-stats.sql).
+// Stats about the questions each bot gets (supabase/migrations/*_chat_stats.sql).
 
 const JUDGE_MODEL = "gpt-4o-mini";
 const KEEP_DAYS = 90;

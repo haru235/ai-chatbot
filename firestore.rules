@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ConvoCraft: Firestore security rules.
-// Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Published automatically when pushed to main (see the README).
 //
 // The app stores chat history in "messages" and each user's bot setup in
 // "bots". Each message is

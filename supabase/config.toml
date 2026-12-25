@@ -1,0 +1,4 @@
+# Supabase CLI settings. The CLI needs this file to link the project and push
+# migrations (see .github/workflows/checks.yml). Everything not set here uses
+# the CLI's defaults; the real settings live in the Supabase dashboard.
+project_id = "convocraft"

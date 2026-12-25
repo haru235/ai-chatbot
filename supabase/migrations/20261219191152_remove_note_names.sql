@@ -1,6 +1,5 @@
 -- ConvoCraft: remove names from typed notes.
--- Run once in Supabase > SQL Editor, after the app version that stopped saving
--- them is live. Safe to run again.
+-- Applied automatically when pushed to main (see the README). Safe to run again.
 --
 -- Typed notes used to be saved with their owner's Google name as the source of
 -- each searchable piece. New notes say "note" instead; this changes the old

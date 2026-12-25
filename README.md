@@ -51,57 +51,12 @@ Before you begin, ensure you have met the following requirements:
 
    - Create a new project in the [Firebase Console](https://console.firebase.google.com/)
    - Enable Google Sign-In in the Authentication section
-   - Create a Firestore database
-   - Add a composite index on the `messages` collection: `userId` ascending, then `timestamp` ascending (the chat history query needs it; the browser console links to it if it's missing)
-  
+   - Create a Firestore database. Its rules ([`firestore.rules`](firestore.rules)) and indexes ([`firestore.indexes.json`](firestore.indexes.json)) are published for you; see [Automatic deploys](#automatic-deploys).
+
 4. Set up your Supabase project:
 
-   - Create new project in the [Supabase Console](https://supabase.com/dashboard/projects)
-   - Create documents table by running the following query in the SQL editor:
-     ```
-     CREATE TABLE IF NOT EXISTS documents (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        content TEXT NOT NULL,
-        embedding vector(1536),
-        metadata JSONB
-     );
-     ```
-   - Create a match_documents function by running the following query in the SQL editor:
-     ```
-     CREATE OR REPLACE FUNCTION match_documents(
-        query_embedding vector(1536),
-        match_threshold float,
-        match_count int,
-        user_id text DEFAULT NULL
-     )
-     RETURNS TABLE (
-        id uuid,
-        content text,
-        similarity float,
-        metadata jsonb
-     )
-     LANGUAGE plpgsql
-     AS $$
-     BEGIN
-        RETURN QUERY
-        SELECT
-           documents.id, -- Document identifier
-           documents.content, -- Document content
-           1 - (documents.embedding <=> query_embedding) AS similarity, -- Calculate similarity score
-           documents.metadata
-        FROM documents
-        WHERE 1 - (documents.embedding <=> query_embedding) > match_threshold -- Filter based on similarity threshold 
-           AND (user_id IS NULL OR documents.metadata->>'by' = user_id)
-        ORDER BY documents.embedding <=> query_embedding -- Order by similarity score
-        LIMIT match_count; -- Limit the number of results
-     END;
-     $$;
-     ```
-   - Then run [`supabase/context-management.sql`](supabase/context-management.sql) the same way. It adds the `contexts` table that lets users see, edit and delete what they've added.
-   - Then run [`supabase/usage-limits.sql`](supabase/usage-limits.sql). It keeps the daily usage counts behind the limits in [`app/limits.js`](app/limits.js); chat and adding context stop working until it exists.
-   - Then run [`supabase/file-uploads.sql`](supabase/file-uploads.sql). It lets uploaded files be saved as knowledge.
-   - Then run [`supabase/chat-stats.sql`](supabase/chat-stats.sql). It keeps the questions behind the Stats tab; deleting an account fails until it exists.
-   - Only if you saved notes before December 19, 2026: run [`supabase/remove-note-names.sql`](supabase/remove-note-names.sql). It removes the owner's name that used to be saved with each typed note.
+   - Create a new project in the [Supabase Console](https://supabase.com/dashboard/projects)
+   - The database tables and functions are in [`supabase/migrations`](supabase/migrations) and are applied for you; see [Automatic deploys](#automatic-deploys). To apply them by hand instead, run `npx supabase link`, then `npx supabase db push`.
 
 5. Set up your environment variables:
    Create a `.env.local` file in the root directory and add the following:
@@ -120,16 +75,13 @@ Before you begin, ensure you have met the following requirements:
 
    Optional: set `CRON_SECRET` to any random string. The daily keep-alive job (`vercel.json` calls `/api/keepalive`) then only answers Vercel's scheduler. The job runs one tiny query a day so the free Supabase project is never paused for inactivity.
 
-6. Update Firestore security rules:
-   Go to the Firebase Console, navigate to Firestore Database > Rules, and paste the rules from the `firestore.rules` file.
-
-7. Run the development server:
+6. Run the development server:
 
    ```
    npm run dev
    ```
 
-8. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+7. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 ## Tests
 
@@ -137,7 +89,27 @@ Before you begin, ensure you have met the following requirements:
 npm test
 ```
 
-The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data. GitHub runs lint, the tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)).
+The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data. GitHub runs lint, the tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)). It also applies the database migrations to an empty Postgres and checks the result ([`supabase/tests/smoke.sql`](supabase/tests/smoke.sql)).
+
+## Automatic deploys
+
+Vercel deploys the app. When a push to `main` passes the checks, GitHub also:
+
+- applies any new database migrations in [`supabase/migrations`](supabase/migrations) to Supabase, and
+- publishes [`firestore.rules`](firestore.rules) and [`firestore.indexes.json`](firestore.indexes.json) to Firebase.
+
+To change the database, add a new file to `supabase/migrations` named `<YYYYMMDDHHMMSS>_<what_it_does>.sql`, and write it so it's safe to run twice. Don't edit a migration that has already been applied: add a new one.
+
+Each part runs only once its secrets are set in GitHub (Settings > Secrets and variables > Actions):
+
+| Secret | Where to get it |
+| --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | Supabase > Account > Access tokens |
+| `SUPABASE_PROJECT_ID` | Supabase > Project settings > General > Project ID |
+| `SUPABASE_DB_PASSWORD` | The database password set when the project was made (Project settings > Database can reset it) |
+| `FIREBASE_SERVICE_ACCOUNT` | The JSON key of a Google Cloud service account with the Firebase Rules Admin, Cloud Datastore Index Admin and Service Usage Consumer roles |
+
+Vercel and GitHub run side by side, so a new app version can go live a minute before its migration does. Write migrations that add things, and remove old ones in a later change.
 
 ## Usage
 

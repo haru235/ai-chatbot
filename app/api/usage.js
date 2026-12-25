@@ -3,7 +3,7 @@ import { UserError } from "@/app/api/errors";
 
 // Counts one use of `kind` ("message" or "addition") for the user today, unless
 // they've already reached `limit`. Returns true if the use is allowed.
-// The count is kept by the use_quota function (supabase/usage-limits.sql), which
+// The count is kept by the use_quota function (supabase/migrations/*_usage_limits.sql), which
 // checks and increments in one step, so parallel requests can't slip past it.
 export async function takeQuota(userId, kind, limit) {
   const { data, error } = await supabase.rpc("use_quota", {

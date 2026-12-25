@@ -1,6 +1,5 @@
 -- ConvoCraft: context management.
--- Run once in Supabase > SQL Editor, after the documents table and
--- match_documents function from the README exist. Safe to run again.
+-- Applied automatically when pushed to main (see the README). Safe to run again.
 --
 -- Each thing a user adds (a typed note or a website) becomes one row in
 -- "contexts". The searchable pieces in "documents" point to it, so deleting a

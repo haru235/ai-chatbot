@@ -1,5 +1,7 @@
-# Lint, tests and a production build on every push and pull request. Vercel
-# still deploys on its own; a red check here means look before trusting it.
+# On every push and pull request: lint, tests, a production build, and the
+# database migrations on an empty Postgres. On a push to main that passes,
+# the migrations and Firestore rules are deployed. Vercel deploys the app on
+# its own; a red check here means look before trusting that deploy.
 name: Checks
 
 on:
@@ -30,3 +32,73 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: placeholder
           OPENAI_API_KEY: placeholder
+
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      # Every migration twice, since each must be safe to run again, then a
+      # check that the database works the way the app uses it
+      - run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/roles.sql
+          for pass in 1 2; do
+            for file in supabase/migrations/*.sql; do
+              echo "Pass $pass: $file"
+              psql -v ON_ERROR_STOP=1 -q -f "$file"
+            done
+          done
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/smoke.sql
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, migrations]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: deploy # one at a time, in order
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Database: applies the migrations the live database hasn't had yet
+      - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        with:
+          version: latest
+      - name: Apply database migrations
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          supabase db push --dry-run
+          supabase db push --yes
+
+      # Firestore: publishes the rules and indexes
+      - name: Publish Firestore rules and indexes
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        run: |
+          key="$RUNNER_TEMP/firebase-key.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key"
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          npx --yes firebase-tools@latest deploy --only firestore --non-interactive \
+            --project "$(jq -r .project_id "$key")"
+          rm "$key"
+
+      - name: Say what was skipped
+        if: env.SUPABASE_ACCESS_TOKEN == '' || env.FIREBASE_SERVICE_ACCOUNT == ''
+        run: echo "::notice::Some deploy steps were skipped because their secrets aren't set. See 'Automatic deploys' in the README."

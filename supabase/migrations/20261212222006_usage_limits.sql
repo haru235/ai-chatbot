@@ -1,5 +1,5 @@
 -- ConvoCraft: daily usage limits.
--- Run once in Supabase > SQL Editor. Safe to run again.
+-- Applied automatically when pushed to main (see the README). Safe to run again.
 --
 -- One row per user, day (UTC) and kind ("message" or "addition") with how many
 -- times it was used. Only the server (service role) touches this table.
