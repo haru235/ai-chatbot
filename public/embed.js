@@ -15,7 +15,7 @@
   frame.src = origin + "/embed/" + encodeURIComponent(id);
   frame.title = "Chat";
   frame.setAttribute("allow", "clipboard-write");
-  var base = "position:fixed;border:0;margin:0;padding:0;z-index:2147483000;background:transparent;color-scheme:normal;max-width:100%;max-height:100%;";
+  var base = "position:fixed;border:0;margin:0;padding:0;z-index:2147483000;background:transparent;color-scheme:normal;max-width:100%;max-height:100%;transform-origin:bottom right;";
   var state = "hidden"; // until the frame says it has a bot to show
 
   function layout() {
@@ -33,6 +33,35 @@
     frame.style.cssText = base + size;
   }
 
+  // The chat grows out of the bubble's corner. The whole frame moves, not the
+  // chat inside it, so its shadow and rounded corners move along.
+  function growIn() {
+    if (!frame.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    frame.animate(
+      [{ opacity: 0, transform: "translateY(16px) scale(0.9)" }, { opacity: 1, transform: "none" }],
+      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+    );
+  }
+
+  // The bubble's hover text, to its left. The frame says when, as only it sees
+  // the mouse over the bubble. Screen readers get it from the button itself.
+  // The page seeing the mouse move means it's off the bubble, so that hides
+  // the text too, in case the frame missed the mouse leaving.
+  var label = document.createElement("div");
+  label.setAttribute("aria-hidden", "true");
+  function hideLabel() {
+    label.remove();
+    document.removeEventListener("pointermove", hideLabel);
+  }
+  function showLabel(text) {
+    label.textContent = text;
+    label.style.cssText = "position:fixed;right:82px;bottom:44px;transform:translateY(50%);z-index:2147483000;"
+      + "box-sizing:border-box;max-width:min(260px,calc(100% - 98px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+      + "padding:6px 10px;border-radius:8px;background:#333;color:#fff;font:13px/1.4 system-ui,sans-serif;pointer-events:none;";
+    document.body.appendChild(label);
+    document.addEventListener("pointermove", hideLabel);
+  }
+
   // Only this script's own frame can change its size. That's checked by which
   // window sent the message, not by its address: if this site later moves to
   // a new domain and redirects the old one, the frame ends up on the new
@@ -41,9 +70,16 @@
     if (event.source !== frame.contentWindow) return;
     var next = event.data && event.data.convocraft;
     if (next === "open" || next === "closed" || next === "hidden") {
+      // Not when a chat left open on the last page comes back ("hidden" to "open")
+      var clicked = state === "closed" && next === "open";
       state = next;
       layout();
+      hideLabel();
+      if (clicked) growIn();
     }
+    var text = event.data && event.data.convocraftLabel;
+    if (text === "") hideLabel();
+    else if (typeof text === "string" && state === "closed") showLabel(text);
   });
   window.addEventListener("resize", layout);
 

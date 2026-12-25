@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Fab, ThemeProvider } from "@mui/material";
-import { ChatBubble } from "@mui/icons-material";
+import { ThemeProvider } from "@mui/material";
 import { LIMITS } from "@/app/limits";
 import { chatBody, readReply } from "@/app/apiClient";
-import { brandButtonSx, darkTheme } from "@/app/theme";
+import { darkTheme } from "@/app/theme";
+import BubbleButton from "./BubbleButton";
 import ChatWindow from "./ChatWindow";
 
 // Tells public/embed.js on the owner's page how big to make the frame:
 // "hidden" (no bot), "closed" (just the bubble) or "open" (the chat)
 const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*");
+// Has it show the bubble's hover text on the page, as the frame is only as big
+// as the bubble. (Widening the frame would move the bubble under the mouse.)
+const tellLabel = (text) => window.parent.postMessage({ convocraftLabel: text }, "*");
 
 // Kept only in this tab (sessionStorage), so the chat survives moving between
 // the owner's pages and is gone when the visitor closes the tab. A browser
@@ -133,14 +136,13 @@ export default function EmbedChat({ id, bot }) {
           onClose={close}
         />
       ) : (
-        <Fab
+        <BubbleButton
           ref={bubble}
+          bot={bot}
           onClick={() => setOpen(true)}
-          aria-label={`Chat with ${bot.name}`}
-          sx={{ position: "fixed", right: 16, bottom: 16, ...brandButtonSx(bot.color) }}
-        >
-          <ChatBubble />
-        </Fab>
+          onLabel={tellLabel}
+          sx={{ position: "fixed", right: 16, bottom: 16 }}
+        />
       )}
     </ThemeProvider>
   );

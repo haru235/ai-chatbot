@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Box, Fab, Typography } from "@mui/material";
-import { ChatBubble, Close } from "@mui/icons-material";
-import { brandButtonSx } from "@/app/theme";
+import { Box, Typography } from "@mui/material";
+import BubbleButton from "./BubbleButton";
 
 // A gray placeholder line in the mock website
 const Placeholder = ({ width, sx }) => (
@@ -12,7 +11,7 @@ const Placeholder = ({ width, sx }) => (
 
 // A mock website with the chat bubble in the corner, so the bot can be tried
 // the way visitors would meet it. The chat window is passed in as children.
-export default function SitePreview({ isSample, botName, color, chatOpen, onToggleChat, children }) {
+export default function SitePreview({ isSample, bot, chatOpen, onToggleChat, children }) {
   // When the chat closes, focus goes back to the bubble, so keyboard users
   // don't lose their place.
   const bubble = useRef(null);
@@ -69,14 +68,13 @@ export default function SitePreview({ isSample, botName, color, chatOpen, onTogg
 
       {chatOpen && children}
 
-      <Fab
+      <BubbleButton
         ref={bubble}
+        bot={bot}
+        open={chatOpen}
         onClick={onToggleChat}
-        aria-label={chatOpen ? "Close chat" : `Chat with ${botName}`}
-        sx={{ position: "absolute", right: 20, bottom: 20, ...brandButtonSx(color) }}
-      >
-        {chatOpen ? <Close /> : <ChatBubble />}
-      </Fab>
+        sx={{ position: "absolute", right: 20, bottom: 20 }}
+      />
     </Box>
   );
 }

@@ -571,7 +571,7 @@ export default function Home() {
                       {embed?.enabled ? "On your website" : "Add to your website"}
                     </Button>
                   </Box>
-                  <SitePreview isSample={isSample} botName={activeBot.name} color={activeBot.color} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
+                  <SitePreview isSample={isSample} bot={activeBot} chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}>
                     <ChatWindow
                       bot={activeBot}
                       messages={activeMessages}
@@ -581,6 +581,7 @@ export default function Home() {
                       error={chatError}
                       isLoading={chatBusy}
                       isPhone={isPhone}
+                      animateOpen
                       draft={draft}
                       onDraftChange={setDraft}
                       onSend={handleSend}
