@@ -16,24 +16,24 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@mui/material-nextjs": "^9.6.0",
-    "@supabase/supabase-js": "^2.45.1",
-    "axios": "^1.7.3",
-    "firebase": "^13.5.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "axios": "^1.23.0",
+    "firebase": "^13.5.1",
     "jose": "^6.3.1",
     "mammoth": "^1.13.1",
-    "next": "16.5.1",
-    "node-html-parser": "^9.0.20",
-    "openai": "^7.74.0",
+    "next": "16.5.3",
+    "node-html-parser": "^9.0.23",
+    "openai": "^7.82.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "unpdf": "^3.1.0"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "16.5.1",
+    "@next/eslint-plugin-next": "16.5.3",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0"
+    "globals": "^17.15.1"
   },
   "engines": {
     "node": "24.x"
