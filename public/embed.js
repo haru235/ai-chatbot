@@ -33,8 +33,12 @@
     frame.style.cssText = base + size;
   }
 
+  // Only this script's own frame can change its size. That's checked by which
+  // window sent the message, not by its address: if this site later moves to
+  // a new domain and redirects the old one, the frame ends up on the new
+  // address, and code pasted with the old one keeps working.
   window.addEventListener("message", function (event) {
-    if (event.source !== frame.contentWindow || event.origin !== origin) return;
+    if (event.source !== frame.contentWindow) return;
     var next = event.data && event.data.convocraft;
     if (next === "open" || next === "closed" || next === "hidden") {
       state = next;
