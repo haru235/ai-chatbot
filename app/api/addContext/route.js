@@ -39,7 +39,7 @@ export async function POST(req) {
     if (context.kind === "url") {
       // A web page is always read again from its address
       const html = await fetchWebPage(context.source); // size, time and private-address limits: see safeFetch.js
-      return { context, pieces: [...documentsFromPage(processHTML(html), context.source)] };
+      return { context, pieces: [...documentsFromPage(processHTML(html, context.source), context.source)] };
     }
     if (context.kind === "file") throw new UserError("To update a file, upload it again.");
     if (!text) throw new UserError("Please enter some text.");
