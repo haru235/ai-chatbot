@@ -85,8 +85,8 @@ jobs:
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_ID"
-          supabase db push --dry-run
-          supabase db push --yes
+          supabase db push --remote --dry-run
+          supabase db push --remote --yes
 
       # Firestore: publishes the rules and indexes
       - name: Publish Firestore rules and indexes
