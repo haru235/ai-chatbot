@@ -7,6 +7,7 @@ import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
 import { brandButtonSx, brandSx, errorText } from "@/app/theme";
 import BotAvatar from "./BotAvatar";
+import useKeyboardSpace from "./useKeyboardSpace";
 
 // How chat replies render their markdown
 const MARKDOWN_COMPONENTS = {
@@ -105,6 +106,7 @@ export default function ChatWindow({
   const [input, setInput] = useState(null);
   const atBottom = useRef(true); // whether the visitor is reading the latest messages
   const [showJump, setShowJump] = useState(false);
+  const keyboardSpace = useKeyboardSpace();
 
   // The greeting, the history, and the reply that's streaming in
   const shown = [
@@ -134,6 +136,15 @@ export default function ChatWindow({
   useEffect(() => {
     if (atBottom.current) list?.scrollTo({ top: list.scrollHeight });
   }, [list, messages.length, streamingReply, error]);
+  // Also when the list gets shorter, as when a phone's keyboard opens
+  useEffect(() => {
+    if (!list) return;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) list.scrollTo({ top: list.scrollHeight });
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [list]);
 
   // The message box stays usable while a reply streams in (sending waits for
   // it), and gets focus back when the reply is done, also after clicking Send.
@@ -167,6 +178,7 @@ export default function ChatWindow({
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
         }}
+        style={isPhone && keyboardSpace ? { top: keyboardSpace.top, bottom: "auto", height: keyboardSpace.height } : undefined}
         sx={{
           position: { xs: "fixed", sm: "absolute" },
           inset: { xs: 0, sm: "auto" },
@@ -220,7 +232,7 @@ export default function ChatWindow({
           role="log"
           aria-label="Conversation"
           aria-busy={replyStreaming}
-          sx={{ flexGrow: 1, overflowY: "auto", p: 1.5, position: "relative" }}
+          sx={{ flexGrow: 1, overflowY: "auto", overscrollBehavior: "contain", p: 1.5, position: "relative" }}
         >
           {shown.map((msg, index) => (
             <Box

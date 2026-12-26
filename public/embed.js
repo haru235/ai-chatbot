@@ -21,7 +21,14 @@
   function layout() {
     var size;
     if (state === "open" && window.innerWidth < 600) {
-      size = "right:0;bottom:0;width:100%;height:100%;";
+      // Full screen, or what a phone's keyboard leaves of it. The keyboard covers
+      // the page without resizing it, and the browser slides the page up to show
+      // the message box, which would push the top of the chat off the screen.
+      // (Zooming in also shrinks the visible part, but isn't a keyboard.)
+      var view = window.visualViewport;
+      size = view && Math.abs(view.scale - 1) < 0.01 && view.height < window.innerHeight - 1
+        ? "right:0;top:" + view.offsetTop + "px;width:100%;height:" + view.height + "px;"
+        : "right:0;bottom:0;width:100%;height:100%;";
     } else if (state === "open") {
       size = "right:16px;bottom:16px;width:400px;height:" + Math.min(640, window.innerHeight - 32) + "px;"
         + "border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.3);";
@@ -86,6 +93,10 @@
     else if (typeof text === "string" && state === "closed") showLabel(text);
   });
   window.addEventListener("resize", layout);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", layout);
+    window.visualViewport.addEventListener("scroll", layout);
+  }
 
   layout();
   if (document.body) document.body.appendChild(frame);
