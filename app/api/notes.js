@@ -9,7 +9,7 @@ export async function findNotes(userId, searchQuery) {
   const { data, error } = await supabase.rpc("match_documents", {
     query_embedding: await getEmbedding(searchQuery),
     match_threshold: MATCH_THRESHOLD,
-    match_count: 8, // enough to cover a question that spans several sections
+    match_count: 12, // enough to cover a question that spans several sections, or is too vague to rank them well
     user_id: userId,
   });
   if (error) throw new Error(`Searching notes failed: ${error.message}`);

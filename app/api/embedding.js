@@ -6,9 +6,12 @@ import { openai } from "@/app/api/clients";
 const EMBEDDING_MODEL = "text-embedding-3-small";
 
 // How similar (0 to 1) a note must be to the question to count as a match.
-// text-embedding-3-small scores unrelated text around 0.1 to 0.25 and related
-// text from about 0.35 up, so this keeps loosely related notes out.
-export const MATCH_THRESHOLD = 0.35;
+// Kept low on purpose, to leave out only what's clearly unrelated. Clear
+// questions score 0.35 and up with the right note, but short ones that don't
+// name anything ("Where are you based?") or are in another language than the
+// note score less. The model ignores notes that don't help, but can't use one
+// it never gets.
+export const MATCH_THRESHOLD = 0.2;
 
 // The embedding vector for a piece of text.
 export async function getEmbedding(text) {
