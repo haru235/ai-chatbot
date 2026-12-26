@@ -70,6 +70,25 @@
     document.addEventListener("pointermove", hideLabel);
   }
 
+  // A link in a reply to a page of this same site: goes there in this tab, or
+  // scrolls if it's on this page. "www." or not doesn't matter.
+  function followLink(href) {
+    var url;
+    try { url = new URL(href); } catch { return; }
+    var bare = function (host) { return host.replace(/^www\./, ""); };
+    if (!/^https?:$/.test(url.protocol) || bare(url.host) !== bare(location.host)) return;
+    if (url.pathname !== location.pathname || url.search !== location.search) {
+      location.href = location.origin + url.pathname + url.search + url.hash;
+    } else if (!url.hash) {
+      window.scrollTo(0, 0);
+    } else if (url.hash !== location.hash) {
+      location.hash = url.hash;
+    } else { // already in the address, so setting it again wouldn't scroll
+      var target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+      if (target) target.scrollIntoView();
+    }
+  }
+
   // Only this script's own frame can change its size. That's checked by which
   // window sent the message, not by its address: if this site later moves to
   // a new domain and redirects the old one, the frame ends up on the new
@@ -87,6 +106,13 @@
       hideLabel();
       if (animation) animation.cancel();
       if (clicked) animate(small, full, { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    }
+    var link = event.data && event.data.convocraftLink;
+    if (typeof link === "string") {
+      if (window.innerWidth < 600) { // the chat covers the page: close it first
+        frame.contentWindow.postMessage({ convocraft: "close" }, "*");
+        setTimeout(followLink, 250, link);
+      } else followLink(link);
     }
     var text = event.data && event.data.convocraftLabel;
     if (text === "") hideLabel();

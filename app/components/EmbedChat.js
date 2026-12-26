@@ -17,6 +17,19 @@ const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*"
 // as the bubble. (Widening the frame would move the bubble under the mouse.)
 const tellLabel = (text) => window.parent.postMessage({ convocraftLabel: text }, "*");
 
+// Links in replies open in a new tab, except those to the site the chat is on
+// (which the browser gives as the referrer): the page goes there itself, or
+// scrolls if it's already there. Ctrl+click and the like still open a new tab.
+const bareHost = (host) => host.replace(/^www\./, "");
+function followLink(event) {
+  if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || !document.referrer) return;
+  if (bareHost(link.host) !== bareHost(new URL(document.referrer).host)) return;
+  event.preventDefault();
+  window.parent.postMessage({ convocraftLink: link.href }, "*");
+}
+
 // Kept only in this tab (sessionStorage), so the chat survives moving between
 // the owner's pages and is gone when the visitor closes the tab. A browser
 // that blocks storage just doesn't keep it.
@@ -79,6 +92,16 @@ export default function EmbedChat({ id, bot }) {
     else tellPage("closed");
   }, [ready, bot, open, closing]);
 
+  // On phones the open chat covers the page, so the page has it close before
+  // following a link
+  useEffect(() => {
+    const onMessage = (event) => {
+      if (event.source === window.parent && event.data?.convocraft === "close" && open) close();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  });
+
   if (!bot || !ready) return <Transparent />;
 
   // Sends the draft, or the starter question clicked, and streams the reply
@@ -126,23 +149,25 @@ export default function EmbedChat({ id, bot }) {
     <ThemeProvider theme={darkTheme}>
       <Transparent />
       {open ? (
-        <ChatWindow
-          bot={bot}
-          messages={messages}
-          streamingReply={streamingReply}
-          error={error}
-          isLoading={busy}
-          isPhone // fills the frame
-          draft={draft}
-          onDraftChange={setDraft}
-          onSend={send}
-          onStop={() => replyControl.current?.abort()}
-          onClear={() => {
-            setMessages([]);
-            setError("");
-          }}
-          onClose={close}
-        />
+        <div onClick={followLink}>
+          <ChatWindow
+            bot={bot}
+            messages={messages}
+            streamingReply={streamingReply}
+            error={error}
+            isLoading={busy}
+            isPhone // fills the frame
+            draft={draft}
+            onDraftChange={setDraft}
+            onSend={send}
+            onStop={() => replyControl.current?.abort()}
+            onClear={() => {
+              setMessages([]);
+              setError("");
+            }}
+            onClose={close}
+          />
+        </div>
       ) : (
         <BubbleButton
           ref={bubble}
