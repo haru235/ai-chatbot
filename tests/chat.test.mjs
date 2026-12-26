@@ -102,6 +102,18 @@ test("a follow-up is searched as a question that stands on its own", async () =>
   assert.match(side[0].messages[1].content, /Latest message: When does it open\?/);
 });
 
+test("every request uses the current model, without settings it may refuse", async () => {
+  const messages = [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello!" }, { role: "user", content: "When do you open?" }];
+  await readLines(await ask({ query: "When do you open?", messages, bot: {} }));
+  await runAfterTasks();
+  assert.equal(replies.length + side.length, 3); // the reply, the rewritten question and the judgement
+  for (const request of [...replies, ...side]) {
+    assert.equal(request.model, "gpt-6-luna");
+    assert.equal(request.reasoning_effort, "none");
+    assert.ok(!("temperature" in request) && !("max_tokens" in request));
+  }
+});
+
 test("each question is recorded for Stats, with whether it was answered", async () => {
   openai.chat.completions.create = async (request) =>
     request.stream ? streamOf("I'm not sure. Please email us.") : { choices: [{ message: { content: "UNANSWERED" } }] };

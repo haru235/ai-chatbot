@@ -1,9 +1,9 @@
 import { openai, supabase } from "@/app/api/clients";
+import { MODEL } from "@/app/api/model";
 import { daysAgo } from "@/app/utils";
 
 // Stats about the questions each bot gets (supabase/migrations/*_chat_stats.sql).
 
-const JUDGE_MODEL = "gpt-4o-mini";
 const KEEP_DAYS = 90;
 export const STATS_DAYS = 30; // how far back the Stats tab looks
 
@@ -14,9 +14,8 @@ export const STATS_DAYS = 30; // how far back the Stats tab looks
 async function judgeReply(question, reply) {
   try {
     const completion = await openai.chat.completions.create({
-      model: JUDGE_MODEL,
-      temperature: 0,
-      max_tokens: 10,
+      ...MODEL,
+      max_completion_tokens: 20,
       messages: [
         {
           role: "system",

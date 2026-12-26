@@ -3,6 +3,7 @@ import { LIMITS } from "@/app/limits";
 import { openai, supabase } from "@/app/api/clients";
 import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
 import { isOutOfBudget, isOutOfCredit } from "@/app/api/errors";
+import { MODEL } from "@/app/api/model";
 import { endOutage, startOutage } from "@/app/api/outage";
 import { recordQuestion } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
@@ -10,7 +11,6 @@ import { streamJsonLines } from "@/app/api/stream";
 // Answering a chat message, shared by the owner's preview (/api/chat) and
 // bots on owners' websites (/api/embed/[id]/chat).
 
-const CHAT_MODEL = "gpt-4o-mini";
 const HISTORY_TURNS = 20; // recent messages sent along, so long chats don't grow the cost of every answer
 
 // The message to answer from a chat request body, with the history before it
@@ -49,7 +49,7 @@ export function streamAnswer(req, { ownerId, bot, history, question, timeZone, d
       if (showSources) send({ type: "context", documents });
 
       const completion = await openai.chat.completions.create({
-        model: CHAT_MODEL,
+        ...MODEL,
         stream: true,
         messages: [
           { role: "system", content: systemPrompt(bot, todayIn(timeZone)) },
@@ -167,9 +167,8 @@ async function buildSearchQuery(history, question) {
       .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 500)}`)
       .join("\n");
     const completion = await openai.chat.completions.create({
-      model: CHAT_MODEL,
-      temperature: 0,
-      max_tokens: 80,
+      ...MODEL,
+      max_completion_tokens: 80,
       messages: [
         {
           role: "system",

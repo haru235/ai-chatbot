@@ -1,12 +1,12 @@
 import { openai } from "@/app/api/clients";
 import { UserError, isOutOfCredit } from "@/app/api/errors";
+import { MODEL } from "@/app/api/model";
 
 // Text recognition for scanned PDFs and photos of text: the file goes to an
 // OpenAI model that can see, which copies out its text as Markdown. The
 // headings it marks are turned into blocks, so the text is split into sections
 // like a web page.
 
-const RECOGNITION_MODEL = "gpt-4o-mini";
 const MAX_OUTPUT_TOKENS = 16000;
 
 const INSTRUCTIONS = [
@@ -29,9 +29,8 @@ export async function recognizeText(bytes, mimeType, name) {
   let completion;
   try {
     completion = await openai.chat.completions.create({
-      model: RECOGNITION_MODEL,
-      temperature: 0,
-      max_tokens: MAX_OUTPUT_TOKENS,
+      ...MODEL,
+      max_completion_tokens: MAX_OUTPUT_TOKENS,
       messages: [
         { role: "system", content: INSTRUCTIONS },
         { role: "user", content: [file] },
