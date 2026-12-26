@@ -6,13 +6,15 @@ import { STATS_DAYS, clearQuestions, groupQuestions, recentQuestions, recheckQue
 // Per user and always changing, so never cached
 export const dynamic = "force-dynamic";
 
+const stats = async (user) => NextResponse.json({ days: STATS_DAYS, questions: await recentQuestions(user.uid) });
+
 // GET: the questions the signed-in user's bot got in the last STATS_DAYS days,
 // for the Stats tab: { days, questions } (see recentQuestions).
 export async function GET(req) {
   const user = await getSignedInUser(req);
   if (!user) return signInFirst();
   try {
-    return NextResponse.json({ days: STATS_DAYS, questions: await recentQuestions(user.uid) });
+    return await stats(user);
   } catch (error) {
     console.error("Error loading stats:", error);
     return jsonError("Couldn't load your stats.", 500);
@@ -27,7 +29,7 @@ export async function POST(req) {
   try {
     await recheckQuestions(user.uid);
     await groupQuestions(user.uid);
-    return NextResponse.json({ days: STATS_DAYS, questions: await recentQuestions(user.uid) });
+    return await stats(user);
   } catch (error) {
     console.error("Error updating questions:", error);
     return jsonError("Couldn't check your questions against your knowledge.", 500);

@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Box, Button, CircularProgress, IconButton, Paper, Tooltip, Typography } from "@mui/material";
-import { Add, CheckCircleOutlined, Close, TravelExplore } from "@mui/icons-material";
+import { Box, Button, CircularProgress, IconButton, Tooltip, Typography } from "@mui/material";
+import { CheckCircleOutlined, Close, TravelExplore } from "@mui/icons-material";
 import { fetchJson } from "@/app/firebase";
-import { cardSx, errorText, mutedText } from "@/app/theme";
-
-const linkSx = { color: "#b388ff", p: 0, minWidth: 0 };
+import { errorText, linkSx, mutedText } from "@/app/theme";
+import QuestionCard from "./QuestionCard";
 
 // "Find gaps" in the Stats tab: likely questions for this bot, and which ones
 // its knowledge doesn't cover. The page keeps the audit, so it's still there
@@ -66,17 +65,18 @@ export default function FindGaps({ bot, knowledgeKey, audit, setAudit, onAddAnsw
         </Typography>
       )}
       {gaps.map(({ question }) => (
-        <Paper key={question} elevation={0} sx={{ ...cardSx, p: 1.25, pl: 1.5, mb: 1, display: "flex", alignItems: "center", gap: 0.5 }}>
-          <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>{question}</Typography>
-          <Button size="small" startIcon={<Add />} onClick={() => onAddAnswer([question])} sx={{ flexShrink: 0, color: "#b388ff" }}>
-            Add an answer
-          </Button>
-          <Tooltip title="Doesn't matter">
-            <IconButton size="small" onClick={() => dismiss(question)} aria-label={`Dismiss: ${question}`} sx={mutedText}>
-              <Close fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Paper>
+        <QuestionCard
+          key={question}
+          question={question}
+          onAddAnswer={() => onAddAnswer([question])}
+          action={(
+            <Tooltip title="Doesn't matter">
+              <IconButton size="small" onClick={() => dismiss(question)} aria-label={`Dismiss: ${question}`} sx={mutedText}>
+                <Close fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        />
       ))}
       {covered.length > 0 && (
         <Box sx={{ mb: 1.5 }}>

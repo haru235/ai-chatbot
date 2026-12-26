@@ -40,8 +40,9 @@
     frame.style.cssText = base + size;
   }
 
-  // The chat grows out of the bubble's corner, and back into it. The whole frame moves, not the
-  // chat inside it, so its shadow and rounded corners move along.
+  // The chat grows out of the bubble's corner, and back into it. The whole
+  // frame moves, not the chat inside it, so its shadow and rounded corners
+  // move along.
   var small = { opacity: 0, transform: "translateY(16px) scale(0.9)" };
   var full = { opacity: 1, transform: "none" };
   var animation = null;

@@ -1,6 +1,5 @@
-import { openai } from "@/app/api/clients";
 import { UserError, isOutOfCredit } from "@/app/api/errors";
-import { MODEL } from "@/app/api/model";
+import { askModel } from "@/app/api/model";
 
 // Text recognition for scanned PDFs and photos of text: the file goes to an
 // OpenAI model that can see, which copies out its text as Markdown. The
@@ -26,23 +25,15 @@ export async function recognizeText(bytes, mimeType, name) {
     ? { type: "file", file: { filename: name, file_data: dataUrl } }
     : { type: "image_url", image_url: { url: dataUrl, detail: "high" } };
 
-  let completion;
+  let text;
   try {
-    completion = await openai.chat.completions.create({
-      ...MODEL,
-      max_completion_tokens: MAX_OUTPUT_TOKENS,
-      messages: [
-        { role: "system", content: INSTRUCTIONS },
-        { role: "user", content: [file] },
-      ],
-    });
+    text = await askModel(INSTRUCTIONS, [file], MAX_OUTPUT_TOKENS);
   } catch (error) {
     console.error("Text recognition failed:", error);
     throw new UserError(isOutOfCredit(error)
       ? "Reading the text in that file isn't available right now. Please try again later."
       : "The text in that file couldn't be read. Please try again, or try a clearer copy.");
   }
-  const text = completion.choices[0]?.message?.content || "";
   // Some replies come wrapped in a ```markdown fence
   return text.replace(/^\s*```(?:markdown|md)?\s*\n/i, "").replace(/\n```\s*$/, "").trim();
 }

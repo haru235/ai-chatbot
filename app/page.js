@@ -27,6 +27,7 @@ import EmbedDialog from "./components/EmbedDialog";
 import GettingStarted from "./components/GettingStarted";
 import HelpDialog from "./components/HelpDialog";
 import KnowledgePanel from "./components/KnowledgePanel";
+import OutageNotice from "./components/OutageNotice";
 import PageLoading from "./components/PageLoading";
 import SitePreview from "./components/SitePreview";
 import SourcesDialog from "./components/SourcesDialog";
@@ -477,16 +478,7 @@ export default function Home() {
               <Grid size={12}><Welcome onSignIn={signIn} /></Grid>
             ) : (
               <>
-                {outage && (
-                  <Grid size={12} sx={{ px: { xs: 2, sm: 3 }, py: 1.5, bgcolor: "rgba(255, 183, 77, 0.12)", borderBottom: "1px solid rgba(255, 183, 77, 0.4)" }}>
-                    <Typography role="status" variant="body2">
-                      <strong>Bots can&apos;t answer right now.</strong> ConvoCraft&apos;s OpenAI budget is used up (last
-                      refused {new Date(outage).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}).
-                      {embed?.enabled && " The bubble on your website is hidden, and comes back by itself."}
-                      {" "}Messages that got no answer don&apos;t count toward your daily limit.
-                    </Typography>
-                  </Grid>
-                )}
+                {outage && <Grid size={12}><OutageNotice since={outage} hidesBubble={embed?.enabled} /></Grid>}
                 {/* Setup panel */}
                 <Grid size={{ xs: 12, md: 5 }} sx={{
                   p: { xs: 2, sm: 3 },

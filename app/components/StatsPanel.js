@@ -2,43 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Box, Button, CircularProgress, IconButton, Paper, Tooltip, Typography } from "@mui/material";
-import { Add, DeleteSweep, Refresh } from "@mui/icons-material";
+import { DeleteSweep, Refresh } from "@mui/icons-material";
 import { fetchJson } from "@/app/firebase";
-import { cardSx, errorText, mutedText } from "@/app/theme";
+import { cardSx, errorText, linkSx, mutedText } from "@/app/theme";
 import { questionKey } from "@/app/utils";
 import ConfirmDialog from "./ConfirmDialog";
 import FindGaps from "./FindGaps";
-
-const CHART_DAYS = 14;
-const BAR_COLOR = "#9575ff"; // checked against the dark panel: contrast and lightness pass
-const CHART_HEIGHT = 96;
-const LABEL_SPACE = 16; // above the tallest bar, for the number it stands for
-
-// A day as YYYY-MM-DD in the viewer's own time zone
-const dayKey = (date) => {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-const dayLabel = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-// Questions per day for the last CHART_DAYS days, oldest first
-function questionsPerDay(questions) {
-  const days = [];
-  for (let i = CHART_DAYS - 1; i >= 0; i--) {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - i);
-    days.push({ key: dayKey(date), date, total: 0, uncovered: 0 });
-  }
-  const byKey = Object.fromEntries(days.map((day) => [day.key, day]));
-  for (const q of questions) {
-    const day = byKey[dayKey(q.created_at)];
-    if (!day) continue;
-    day.total += 1;
-    if (!q.covered) day.uncovered += 1;
-  }
-  return days;
-}
+import QuestionCard from "./QuestionCard";
+import QuestionsPerDay from "./QuestionsPerDay";
 
 // Questions the bot's knowledge still doesn't answer, most asked first. Ones
 // that a single answer would settle are together:
@@ -73,98 +44,24 @@ function StatTile({ label, value, note }) {
   );
 }
 
-// A bar per day. Hovering or focusing a day shows its numbers.
-function DayChart({ days }) {
-  const max = Math.max(1, ...days.map((day) => day.total));
-  const describe = (day) =>
-    `${dayLabel(day.date)}: ${day.total} question${day.total === 1 ? "" : "s"}${day.uncovered ? `, ${day.uncovered} not covered` : ""}`;
-  return (
-    <Box>
-      <Box sx={{ display: "flex", alignItems: "flex-end", gap: "2px", height: CHART_HEIGHT, borderBottom: "1px solid rgba(255, 255, 255, 0.15)", position: "relative" }}>
-        <Typography variant="caption" sx={{ ...mutedText, position: "absolute", top: 0, left: 0, lineHeight: 1 }}>
-          {max}
-        </Typography>
-        <Box sx={{ position: "absolute", top: LABEL_SPACE, left: 0, right: 0, borderTop: "1px dashed rgba(255, 255, 255, 0.08)" }} />
-        {days.map((day) => (
-          <Tooltip key={day.key} title={describe(day)} placement="top" disableInteractive>
-            <Box
-              tabIndex={0}
-              role="img"
-              aria-label={describe(day)}
-              sx={{
-                flex: 1,
-                height: "100%",
-                display: "flex",
-                alignItems: "flex-end",
-                borderRadius: "4px 4px 0 0",
-                "&:hover, &:focus-visible": { bgcolor: "rgba(255, 255, 255, 0.06)" },
-                "&:focus-visible": { outline: "2px solid white", outlineOffset: -2 },
-              }}
-            >
-              <Box sx={{
-                width: "100%",
-                height: day.total ? `${Math.max(4, (day.total / max) * (CHART_HEIGHT - LABEL_SPACE))}px` : 0,
-                bgcolor: BAR_COLOR,
-                borderRadius: "4px 4px 0 0",
-              }} />
-            </Box>
-          </Tooltip>
-        ))}
-      </Box>
-      <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.5 }}>
-        <Typography variant="caption" sx={mutedText}>{dayLabel(days[0].date)}</Typography>
-        <Typography variant="caption" sx={mutedText}>Today</Typography>
-      </Box>
-    </Box>
-  );
-}
-
-function DayTable({ days }) {
-  return (
-    <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& th, & td": { textAlign: "left", py: 0.25, borderBottom: "1px solid rgba(255, 255, 255, 0.08)" } }}>
-      <thead>
-        <tr><th>Day</th><th>Questions</th><th>Not covered</th></tr>
-      </thead>
-      <tbody>
-        {[...days].reverse().map((day) => (
-          <tr key={day.key}><td>{dayLabel(day.date)}</td><td>{day.total}</td><td>{day.uncovered}</td></tr>
-        ))}
-      </tbody>
-    </Box>
-  );
-}
-
 // One uncovered question, with the other ways it was asked
 function UncoveredItem({ item, onAddAnswer }) {
   const [open, setOpen] = useState(false);
-  const [first, ...others] = item.wordings;
+  const [first, ...others] = item.wordings.map((wording) => wording.question);
   return (
-    <Paper elevation={0} sx={{ ...cardSx, p: 1.25, pl: 1.5, mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{first.question}</Typography>
-        {open && others.map((wording) => (
-          <Typography key={wording.question} variant="body2" sx={{ ...mutedText, overflowWrap: "anywhere", mt: 0.5 }}>
-            {wording.question}
-          </Typography>
-        ))}
-        <Typography variant="caption" component="p" sx={mutedText}>
-          {item.count > 1 ? `Asked ${item.count} times · last ` : ""}{new Date(item.last).toLocaleDateString()}
-        </Typography>
-        {others.length > 0 && (
-          <Button size="small" onClick={() => setOpen((o) => !o)} aria-expanded={open} sx={{ color: "#b388ff", p: 0, minWidth: 0 }}>
-            {open ? "Show less" : `${others.length} similar`}
-          </Button>
-        )}
-      </Box>
-      <Button
-        size="small"
-        startIcon={<Add />}
-        onClick={() => onAddAnswer(item.wordings.map((wording) => wording.question))}
-        sx={{ flexShrink: 0, color: "#b388ff" }}
-      >
-        Add an answer
-      </Button>
-    </Paper>
+    <QuestionCard question={first} onAddAnswer={() => onAddAnswer([first, ...others])}>
+      {open && others.map((question) => (
+        <Typography key={question} variant="body2" sx={{ ...mutedText, overflowWrap: "anywhere", mt: 0.5 }}>{question}</Typography>
+      ))}
+      <Typography variant="caption" component="p" sx={mutedText}>
+        {item.count > 1 ? `Asked ${item.count} times · last ` : ""}{new Date(item.last).toLocaleDateString()}
+      </Typography>
+      {others.length > 0 && (
+        <Button size="small" onClick={() => setOpen((o) => !o)} aria-expanded={open} sx={linkSx}>
+          {open ? "Show less" : `${others.length} similar`}
+        </Button>
+      )}
+    </QuestionCard>
   );
 }
 
@@ -221,7 +118,6 @@ export default function StatsPanel({ gaps, onAddAnswer }) {
   const covered = questions.filter((q) => q.covered).length;
   const resolved = questions.filter((q) => q.resolved).length;
   const uncovered = uncoveredQuestions(questions);
-  const days = questionsPerDay(questions);
 
   return (
     <>
@@ -267,11 +163,11 @@ export default function StatsPanel({ gaps, onAddAnswer }) {
             <Typography variant="subtitle2" component="h2" sx={{ color: "#b388ff", flexGrow: 1 }}>
               Questions per day
             </Typography>
-            <Button size="small" onClick={() => setAsTable((t) => !t)} sx={{ color: "#b388ff", p: 0, minWidth: 0 }}>
+            <Button size="small" onClick={() => setAsTable((t) => !t)} sx={linkSx}>
               {asTable ? "Show as a chart" : "Show as a table"}
             </Button>
           </Box>
-          <Box sx={{ mb: 3 }}>{asTable ? <DayTable days={days} /> : <DayChart days={days} />}</Box>
+          <Box sx={{ mb: 3 }}><QuestionsPerDay questions={questions} asTable={asTable} /></Box>
 
           <Typography variant="subtitle2" component="h2" sx={{ color: "#b388ff", mb: 0.5 }}>
             Questions its knowledge didn&apos;t cover

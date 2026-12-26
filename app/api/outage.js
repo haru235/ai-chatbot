@@ -22,9 +22,14 @@ export async function openAIOutage() {
   return data.at;
 }
 
-export async function startOutage() {
+async function startOutage() {
   const { error } = await supabase.from("outages").upsert({ service: "openai", at: new Date().toISOString() });
   if (error) console.error("Couldn't remember the OpenAI outage:", error);
+}
+
+// Remembers it if this error is OpenAI refusing for lack of budget
+export async function noteOutage(error) {
+  if (isOutOfBudget(error)) await startOutage();
 }
 
 export async function endOutage() {

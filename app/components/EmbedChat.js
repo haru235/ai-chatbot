@@ -10,8 +10,8 @@ import ChatWindow from "./ChatWindow";
 import useClosing from "./useClosing";
 
 // Tells public/embed.js on the owner's page how big to make the frame:
-// "hidden" (no bot), "closed" (just the bubble), "open" (the chat) or "closing" (the
-// chat, on its way out)
+// "hidden" (no bot), "closed" (just the bubble), "open" (the chat) or
+// "closing" (the chat, on its way out)
 const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*");
 // Has it show the bubble's hover text on the page, as the frame is only as big
 // as the bubble. (Widening the frame would move the bubble under the mouse.)

@@ -3,9 +3,9 @@ import { cleanBot } from "@/app/bot";
 import { LIMITS } from "@/app/limits";
 import { AUDIT_QUESTIONS, checkCoverage, cleanQuestions, likelyQuestions } from "@/app/api/audit";
 import { getSignedInUser } from "@/app/api/auth";
-import { UserError, isOutOfBudget, messageForUser } from "@/app/api/errors";
+import { UserError, messageForUser } from "@/app/api/errors";
 import { jsonError, readJsonBody, signInFirst, unreadable } from "@/app/api/http";
-import { startOutage } from "@/app/api/outage";
+import { noteOutage } from "@/app/api/outage";
 import { returnQuota, takeQuota } from "@/app/api/usage";
 
 const AVOID_MAX = 30;
@@ -42,7 +42,7 @@ export async function POST(req) {
     return NextResponse.json({ results });
   } catch (error) {
     console.error("Error looking for gaps:", error);
-    if (isOutOfBudget(error)) await startOutage();
+    await noteOutage(error);
     if (taken) await returnQuota(user.uid, kind);
     return jsonError(messageForUser(error, "Couldn't look for gaps right now. Please try again later."), 503);
   }

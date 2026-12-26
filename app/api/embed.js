@@ -14,7 +14,7 @@ export function newEmbedId() {
 }
 
 // Whether a string could be an embed code, before asking the database
-export function isEmbedId(id) {
+function isEmbedId(id) {
   return typeof id === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(id);
 }
 

@@ -58,3 +58,4 @@ export const cardSx = { bgcolor: "rgba(124, 77, 255, 0.1)", borderRadius: "10px"
 export const mutedText = { color: "#b3b3b3" };
 export const errorText = { color: "#ff8a80" };
 export const successText = { color: "#b9f6ca" };
+export const linkSx = { p: 0, minWidth: 0 }; // a text button that lines up with the text around it

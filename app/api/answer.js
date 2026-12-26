@@ -1,10 +1,10 @@
 import { after } from "next/server";
 import { LIMITS } from "@/app/limits";
 import { openai } from "@/app/api/clients";
-import { isOutOfBudget, isOutOfCredit } from "@/app/api/errors";
-import { MODEL } from "@/app/api/model";
+import { isOutOfCredit } from "@/app/api/errors";
+import { MODEL, askModel } from "@/app/api/model";
 import { findNotes, formatNotes } from "@/app/api/notes";
-import { endOutage, startOutage } from "@/app/api/outage";
+import { endOutage, noteOutage } from "@/app/api/outage";
 import { recordQuestion } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
 
@@ -68,7 +68,7 @@ export function streamAnswer(req, { ownerId, bot, history, question, timeZone, d
     } catch (error) {
       if (req.signal.aborted) return; // stopped by the visitor: nobody is listening
       console.error("Error answering a chat message:", error);
-      if (isOutOfBudget(error)) await startOutage();
+      await noteOutage(error);
       if (!outcome.reply) await onNoAnswer();
       send({
         type: "error",
@@ -144,19 +144,12 @@ async function buildSearchQuery(history, question) {
     const transcript = recent
       .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 500)}`)
       .join("\n");
-    const completion = await openai.chat.completions.create({
-      ...MODEL,
-      max_completion_tokens: 80,
-      messages: [
-        {
-          role: "system",
-          content:
-            "Rewrite the user's latest message as a standalone search query, using the conversation only to resolve what it refers to. Keep it in the user's language. If it is already standalone or starts a new topic, return it unchanged. Reply with the query only.",
-        },
-        { role: "user", content: `Conversation:\n${transcript}\n\nLatest message: ${question}` },
-      ],
-    });
-    return completion.choices[0]?.message?.content?.trim() || question;
+    const standalone = await askModel(
+      "Rewrite the user's latest message as a standalone search query, using the conversation only to resolve what it refers to. Keep it in the user's language. If it is already standalone or starts a new topic, return it unchanged. Reply with the query only.",
+      `Conversation:\n${transcript}\n\nLatest message: ${question}`,
+      80,
+    );
+    return standalone || question;
   } catch (error) {
     console.error("Error rewriting search query, using it as typed:", error);
     return question;
