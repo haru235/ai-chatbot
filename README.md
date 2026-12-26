@@ -90,7 +90,15 @@ Before you begin, ensure you have met the following requirements:
 npm test
 ```
 
-The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data. GitHub runs lint, the tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)). It also applies the database migrations to an empty Postgres and checks the result ([`supabase/tests/smoke.sql`](supabase/tests/smoke.sql)).
+The tests use Node's built-in test runner and live in [`tests/`](tests). Stand-ins replace OpenAI, Supabase and sign-in, so they need no keys, cost nothing and never touch real data.
+
+```bash
+npm run test:browser
+```
+
+This opens the real pages in a real browser and uses them as an owner, a website visitor and someone on a phone would ([`tests/browser/`](tests/browser)). It builds the app with stand-ins for everything outside it, and uses the Edge (Windows) or Chrome you already have.
+
+GitHub runs lint, both kinds of tests and a build on every push ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)). It also applies the database migrations to an empty Postgres and checks the result ([`supabase/tests/smoke.sql`](supabase/tests/smoke.sql)).
 
 ## Adding a bot to a website
 

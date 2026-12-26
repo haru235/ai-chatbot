@@ -1,5 +1,5 @@
-# On every push and pull request: lint, tests, a production build, and the
-# database migrations on an empty Postgres. On a push to main that passes,
+# On every push and pull request: lint, tests, a production build, tests in a
+# real browser, and the database migrations on an empty Postgres. On a push to main that passes,
 # the migrations and Firestore rules are deployed. Vercel deploys the app on
 # its own; a red check here means look before trusting that deploy.
 name: Checks
@@ -33,6 +33,26 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: placeholder
           OPENAI_API_KEY: placeholder
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Uses the Chrome that GitHub's machines come with
+      - run: npm run test:browser
+      # What the browser did in the failed tests: npx playwright show-trace <file>
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-traces
+          path: test-results
+          retention-days: 7
+
   migrations:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -64,7 +84,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, migrations]
+    needs: [checks, browser, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency: deploy # one at a time, in order

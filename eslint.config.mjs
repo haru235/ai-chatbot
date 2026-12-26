@@ -6,7 +6,7 @@ import globals from "globals";
 // undefined or unused. (eslint-config-next also adds the react, jsx-a11y and
 // import plugins, which don't support ESLint 10 yet.)
 export default [
-  { ignores: [".next/**", "node_modules/**"] },
+  { ignores: [".next/**", ".next-browser-tests/**", "test-results/**", "node_modules/**"] },
   {
     files: ["**/*.{js,jsx,mjs}"],
     languageOptions: {

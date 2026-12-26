@@ -16,9 +16,28 @@ const headers = {
   "X-Frame-Options": "DENY", // frame-ancestors, for older browsers
 };
 
+// The browser tests (playwright.config.mjs) build the app with stand-ins for
+// everything outside it, into a folder of their own. Anyone could sign in to
+// that build, so it must never be deployed.
+const browserTests = process.env.BROWSER_TESTS === "1";
+if (browserTests && process.env.VERCEL) throw new Error("BROWSER_TESTS must not be set on Vercel.");
+const testBuild = browserTests && {
+  distDir: ".next-browser-tests",
+  turbopack: {
+    resolveAlias: {
+      "firebase/app": "./tests/browser/fakes/firebase-app.js",
+      "firebase/auth": "./tests/browser/fakes/firebase-auth.js",
+      "firebase/firestore": "./tests/browser/fakes/firebase-firestore.js",
+      "@/app/api/auth": "./tests/browser/fakes/auth.js",
+      "@/app/api/clients": "./tests/browser/fakes/clients.js",
+    },
+  },
+};
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  ...testBuild,
   async headers() {
     return [{
       source: "/((?!embed/).*)",
