@@ -140,6 +140,9 @@ export default function Home() {
       setMessages([]);
       setContexts([]);
       setAudit(null);
+      setNoteStart(null);
+      setDraft("");
+      setChatError("");
       setHasSavedBot(false);
       setEmbed(null);
       setEmbedOpen(false);
