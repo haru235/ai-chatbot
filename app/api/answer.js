@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { LIMITS } from "@/app/limits";
 import { openai, supabase } from "@/app/api/clients";
 import { getEmbedding, MATCH_THRESHOLD } from "@/app/api/embedding";
-import { isOutOfCredit } from "@/app/api/errors";
+import { isOutOfBudget, isOutOfCredit } from "@/app/api/errors";
+import { endOutage, startOutage } from "@/app/api/outage";
 import { recordQuestion } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
 
@@ -29,11 +30,14 @@ export function readChat(body) {
 // content } pieces of the reply, or { type: "error", error }. ownerId's notes
 // are searched, and the question is recorded in their Stats, unless
 // `documents` is given (the built-in sample, which isn't searched or counted).
-export function streamAnswer(req, { ownerId, bot, history, question, timeZone, documents: given, showSources }) {
+// If it fails before any of the reply was sent, onNoAnswer() is called, to
+// give the message back. Stopping a reply doesn't count as failing.
+export function streamAnswer(req, { ownerId, bot, history, question, timeZone, documents: given, showSources, onNoAnswer }) {
   // What Stats needs to know, filled in below and recorded once the reply has
   // been sent, so the visitor doesn't wait for it.
   const outcome = { question: question.content, documents: null, reply: "", complete: false };
   if (!given) after(() => outcome.documents && recordQuestion(ownerId, outcome));
+  after(() => outcome.complete && endOutage()); // OpenAI is answering, in case it wasn't before
 
   return streamJsonLines(async (send) => {
     try {
@@ -64,6 +68,8 @@ export function streamAnswer(req, { ownerId, bot, history, question, timeZone, d
     } catch (error) {
       if (req.signal.aborted) return; // stopped by the visitor: nobody is listening
       console.error("Error answering a chat message:", error);
+      if (isOutOfBudget(error)) await startOutage();
+      if (!outcome.reply) await onNoAnswer();
       send({
         type: "error",
         error: isOutOfCredit(error)

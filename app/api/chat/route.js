@@ -4,7 +4,7 @@ import { getSignedInUser } from "@/app/api/auth";
 import { readChat, streamAnswer } from "@/app/api/answer";
 import { messageForUser } from "@/app/api/errors";
 import { jsonError, readJsonBody, signInFirst, unreadable } from "@/app/api/http";
-import { takeQuota } from "@/app/api/usage";
+import { returnQuota, takeQuota } from "@/app/api/usage";
 
 // The sample's knowledge, in the shape of a search result. It's short, so
 // it's given whole instead of searched.
@@ -39,5 +39,6 @@ export async function POST(req) {
     ...chat,
     documents: isSample ? SAMPLE_DOCUMENTS : undefined,
     showSources: true,
+    onNoAnswer: () => returnQuota(user.uid, "message"),
   });
 }

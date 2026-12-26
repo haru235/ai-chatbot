@@ -17,3 +17,10 @@ export async function takeQuota(userId, kind, limit) {
   }
   return data === true;
 }
+
+// Gives back a use counted by takeQuota, for a message that got no answer.
+// Never throws: at worst, the message stays counted.
+export async function returnQuota(userId, kind) {
+  const { error } = await supabase.rpc("return_quota", { p_user_id: userId, p_kind: kind });
+  if (error) console.error("Couldn't give back a use:", error);
+}

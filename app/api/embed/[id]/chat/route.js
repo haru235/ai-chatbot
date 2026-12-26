@@ -4,7 +4,7 @@ import { LIMITS } from "@/app/limits";
 import { readChat, streamAnswer } from "@/app/api/answer";
 import { findPublished, forgetOldVisitors, visitorId } from "@/app/api/embed";
 import { jsonError, readJsonBody, unreadable } from "@/app/api/http";
-import { takeQuota } from "@/app/api/usage";
+import { returnQuota, takeQuota } from "@/app/api/usage";
 
 const UNAVAILABLE = "This chat isn't available right now. Please try again later.";
 
@@ -33,13 +33,15 @@ export async function POST(req, { params }) {
   const chat = readChat(body);
   if (chat.error) return jsonError(chat.error, 400);
 
+  const limit = published.visitor_limit;
+  const visitor = visitorId(id, req);
+
   // The visitor's share first, so a visitor at their limit doesn't use up the
   // owner's messages
   try {
-    const limit = published.visitor_limit;
     if (limit) {
       after(forgetOldVisitors);
-      if (!(await takeQuota(visitorId(id, req), "embed-message", limit))) {
+      if (!(await takeQuota(visitor, "embed-message", limit))) {
         return jsonError("You've reached today's message limit for this chat. Please come back tomorrow.", 429);
       }
     }
@@ -55,5 +57,9 @@ export async function POST(req, { params }) {
     bot: cleanBot(published.bot),
     ...chat,
     showSources: false,
+    onNoAnswer: () => Promise.all([
+      returnQuota(published.user_id, "message"),
+      limit && returnQuota(visitor, "embed-message"),
+    ]),
   });
 }

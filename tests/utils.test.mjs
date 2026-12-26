@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describeSource, isValidHttpUrl, splitPieceLabel } from "@/app/utils";
-import { UserError, isOutOfCredit, messageForUser } from "@/app/api/errors";
+import { UserError, isOutOfBudget, isOutOfCredit, messageForUser } from "@/app/api/errors";
 
 test("only http and https addresses count as web addresses", () => {
   assert.ok(isValidHttpUrl("https://example.com/menu"));
@@ -32,4 +32,12 @@ test("only messages written for users are shown to them", () => {
   assert.ok(isOutOfCredit({ status: 429 }));
   assert.ok(isOutOfCredit({ code: "insufficient_quota" }));
   assert.ok(!isOutOfCredit({ status: 500 }));
+});
+
+test("a used-up budget is told apart from asking too fast", () => {
+  assert.ok(isOutOfBudget({ status: 429, code: "insufficient_quota" }));
+  assert.ok(isOutOfBudget({ status: 429, code: "project_spend_limit_exceeded" }));
+  assert.ok(isOutOfBudget({ status: 429, type: "insufficient_quota", code: "something_new" }));
+  assert.ok(!isOutOfBudget({ status: 429, type: "rate_limit_error", code: "slow_down" }));
+  assert.ok(!isOutOfBudget(new Error("socket hang up")));
 });

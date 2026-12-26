@@ -64,6 +64,7 @@ export default function Home() {
   const [embed, setEmbed] = useState(null);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [embedStale, setEmbedStale] = useState(false);
+  const [outage, setOutage] = useState(null); // when OpenAI last refused for lack of budget, if it's not working
 
   // The get-started list is for new accounts. Once the account's data has
   // loaded, it's "shown" if the bot or its knowledge isn't set up yet, and
@@ -140,6 +141,7 @@ export default function Home() {
       setEmbed(null);
       setEmbedOpen(false);
       setEmbedStale(false);
+      setOutage(null);
       setLoaded(NOTHING_LOADED);
       if (!signedIn) return;
       setChecklistState(localStorage.getItem(checklistKey(signedIn.uid)) === "1" ? "hidden" : "undecided");
@@ -163,7 +165,10 @@ export default function Home() {
         .finally(() => setLoaded(withLoaded("bot")));
       loadContexts();
       fetchJson("/api/embed")
-        .then((data) => setEmbed(data.embed))
+        .then((data) => {
+          setEmbed(data.embed);
+          setOutage(data.outage);
+        })
         .catch((error) => console.error("Error loading the website settings:", error));
     });
     return () => {
@@ -306,6 +311,7 @@ export default function Home() {
       await readReply(response, {
         onText: (soFar) => {
           reply = soFar;
+          setOutage(null); // it's answering again
           setStreamingReply(soFar);
         },
         onContext: (documents) => setSources((byReply) => ({ ...byReply, [replyRef.id]: documents })),
@@ -469,6 +475,16 @@ export default function Home() {
               <Grid size={12}><Welcome onSignIn={signIn} /></Grid>
             ) : (
               <>
+                {outage && (
+                  <Grid size={12} sx={{ px: { xs: 2, sm: 3 }, py: 1.5, bgcolor: "rgba(255, 183, 77, 0.12)", borderBottom: "1px solid rgba(255, 183, 77, 0.4)" }}>
+                    <Typography role="status" variant="body2">
+                      <strong>Bots can&apos;t answer right now.</strong> ConvoCraft&apos;s OpenAI budget is used up (last
+                      refused {new Date(outage).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}).
+                      {embed?.enabled && " The bubble on your website is hidden, and comes back by itself."}
+                      {" "}Messages that got no answer don&apos;t count toward your daily limit.
+                    </Typography>
+                  </Grid>
+                )}
                 {/* Setup panel */}
                 <Grid size={{ xs: 12, md: 5 }} sx={{
                   p: { xs: 2, sm: 3 },

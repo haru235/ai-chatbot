@@ -10,6 +10,16 @@ begin
   assert use_quota('test-user', 'message', 2), 'first use allowed';
   assert use_quota('test-user', 'message', 2), 'second use allowed';
   assert not use_quota('test-user', 'message', 2), 'third use refused';
+  perform return_quota('test-user', 'message');
+  assert use_quota('test-user', 'message', 2), 'a returned use can be used again';
+  assert not use_quota('test-user', 'message', 2), 'only one was returned';
+  perform return_quota('nobody', 'message');
+  assert not exists (select 1 from usage_counts where user_id = 'nobody'), 'returning nothing counts nothing';
+
+  -- Outages: one row per service, updated in place
+  insert into outages (service) values ('openai');
+  insert into outages (service, at) values ('openai', now()) on conflict (service) do update set at = excluded.at;
+  assert (select count(*) from outages) = 1, 'one outage per service';
 
   -- Knowledge: a file context, its pieces, search scoped to the owner
   insert into contexts (user_id, kind, title, source) values ('test-user', 'file', 'menu.pdf', 'menu.pdf')

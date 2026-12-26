@@ -5,6 +5,7 @@ import { LIMITS } from "@/app/limits";
 import { getSignedInUser } from "@/app/api/auth";
 import { supabase } from "@/app/api/clients";
 import { newEmbedId } from "@/app/api/embed";
+import { openAIOutage } from "@/app/api/outage";
 import { jsonError, readJsonBody, signInFirst, unreadable } from "@/app/api/http";
 
 // The signed-in owner's website bot, as the page sees it
@@ -12,16 +13,20 @@ const COLUMNS = "id, sites, visitor_limit, enabled";
 const shape = (row) => row && { id: row.id, sites: row.sites, visitorLimit: row.visitor_limit, enabled: row.enabled };
 
 // GET: { embed } with the owner's website bot ({ id, sites, visitorLimit,
-// enabled }), or null if they've never turned it on.
+// enabled }), or null if they've never turned it on, and { outage }, when
+// OpenAI last refused for lack of budget (null while it works).
 export async function GET(req) {
   const user = await getSignedInUser(req);
   if (!user) return signInFirst();
-  const { data, error } = await supabase.from("published_bots").select(COLUMNS).eq("user_id", user.uid).maybeSingle();
+  const [{ data, error }, outage] = await Promise.all([
+    supabase.from("published_bots").select(COLUMNS).eq("user_id", user.uid).maybeSingle(),
+    openAIOutage(),
+  ]);
   if (error) {
     console.error("Error loading the website bot:", error);
     return jsonError("Couldn't load your website settings.", 500);
   }
-  return NextResponse.json({ embed: shape(data) });
+  return NextResponse.json({ embed: shape(data), outage });
 }
 
 // PUT: changes the owner's website bot, creating it the first time (which
