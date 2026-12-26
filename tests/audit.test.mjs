@@ -13,7 +13,8 @@ beforeEach(() => {
   mock.method(console, "error", () => {});
   planned = [];
   left = true;
-  supabase.handle = (q) => (q.rpc === "use_quota" ? { data: left } : q.rpc === "match_documents" ? { data: [{ content: "SECRET NOTE", similarity: 0.6 }] } : {});
+  supabase.handle = (q) => (q.rpc === "use_quota" ? { data: left } : q.rpc === "match_documents" ? { data: [{ content: "SECRET NOTE", similarity: 0.6 }] }
+    : q.table === "contexts" ? { data: [{ source: "https://pinestreetcafe.example/menu" }] } : {});
   openai.chat.completions.create = async (request) => {
     const [system, user] = request.messages.map((m) => m.content);
     if (system.startsWith("You plan")) {
@@ -32,7 +33,7 @@ const audit = async (body, uid) => {
 };
 const quotas = (rpc) => log.filter((q) => q.rpc === rpc).map((q) => q.args.p_kind);
 
-test("likely questions are written from the setup alone, then checked", async () => {
+test("likely questions are written from the setup and source names, then checked", async () => {
   const { status, results } = await audit({ bot: BOT });
   assert.equal(status, 200);
   assert.deepEqual(results, [
@@ -41,7 +42,10 @@ test("likely questions are written from the setup alone, then checked", async ()
     { question: "Are dogs allowed?", covered: false },
   ]);
   assert.match(planned[0], /small café/);
+  assert.match(planned[0], /pinestreetcafe\.example\/menu/);
   assert.ok(!planned[0].includes("SECRET NOTE"));
+  const names = log.find((q) => q.table === "contexts");
+  assert.deepEqual(names.filters.slice(0, 2), [["eq", "user_id", "u1"], ["in", "kind", ["url", "file"]]]); // only theirs, and no notes
   assert.ok(!log.some((q) => q.table === "chat_events")); // Stats doesn't count them
   assert.ok(log.filter((q) => q.rpc === "match_documents").every((q) => q.args.user_id === "u1"));
 });
@@ -71,6 +75,12 @@ test("needs a sign-in, a described bot and room in today's limit", async () => {
   assert.match(refused.error, /today's 3 searches/);
   assert.equal(planned.length, 0);
   assert.deepEqual(quotas("return_quota"), []); // nothing was taken
+});
+
+test("not knowing the source names doesn't stop a search", async () => {
+  const { handle } = supabase;
+  supabase.handle = (q) => (q.table === "contexts" ? { data: null, error: new Error("down") } : handle(q));
+  assert.equal((await audit({ bot: BOT })).status, 200);
 });
 
 test("a search that failed isn't counted", async () => {

@@ -35,7 +35,7 @@ export async function POST(req) {
         ? "These have been checked many times today. Checking resumes at midnight UTC."
         : `You've used today's ${limit} searches for gaps. More are available at midnight UTC.`, 429);
     }
-    const questions = again.length ? again : await likelyQuestions(bot, cleanQuestions(body.avoid, AVOID_MAX));
+    const questions = again.length ? again : await likelyQuestions(user.uid, bot, cleanQuestions(body.avoid, AVOID_MAX));
     if (questions.length === 0) return jsonError("No new questions came up this time.", 404);
     const results = await checkCoverage(user.uid, questions);
     if (results.length === 0) throw new UserError("The questions couldn't be checked right now. Please try again later.");
