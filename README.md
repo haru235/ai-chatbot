@@ -16,7 +16,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
 - "Why this answer?" under a reply shows what it found in its knowledge
-- "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer and a button to clear them
+- "Stats" shows how many questions it got, and which ones its knowledge didn't cover, with a shortcut to add an answer and a button to clear them. When the knowledge changes, those questions are checked again the next time Stats is opened, and the ones it covers now leave the list. Questions that one answer would settle are grouped
 - Replies in the language the visitor writes in, or one you name in the bot's setup
 - Chat history in Firestore, with Clear chat
 - Delete your account and everything saved for it from the account menu

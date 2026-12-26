@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import { POST as addContext } from "@/app/api/addContext/route";
+import { DELETE as deleteContext } from "@/app/api/contexts/route";
 import { saveKnowledge } from "@/app/api/knowledge";
 import { takeQuota } from "@/app/api/usage";
 import { log, openai, resetFakes, supabase } from "@/app/api/clients";
@@ -86,4 +87,16 @@ test("adding needs a sign-in and sensible input", async () => {
 test("a failed limit check is reported, not ignored", async () => {
   supabase.handle = () => ({ error: new Error("function use_quota does not exist") });
   await assert.rejects(takeQuota("u1", "message", 50), /Couldn't check your daily limit/);
+});
+
+test("saving or deleting knowledge marks uncovered questions to be checked again", async () => {
+  const marked = () => log.filter((q) => q.table === "chat_events" && q.op === "update").map((q) => q.values);
+  await readLines(await addContext(apiRequest("/api/addContext", { body: { text: "Parking is free behind the shop." } })));
+  assert.deepEqual(marked(), [{ recheck: true }]);
+
+  log.length = 0;
+  const id = "00000000-0000-0000-0000-000000000001";
+  supabase.handle = () => ({ data: [{ id }] });
+  assert.equal((await deleteContext(apiRequest(`/api/contexts?id=${id}`, { method: "DELETE" }))).status, 200);
+  assert.deepEqual(marked(), [{ recheck: true }]);
 });

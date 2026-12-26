@@ -30,6 +30,12 @@ export function describeSource(metadata, currentUserId) {
   return source ? `Note from ${source}` : "Note";
 }
 
+// The same question typed slightly differently ("Open today?" and "open today")
+// gives the same key
+export function questionKey(question) {
+  return question.trim().toLowerCase().replace(/[?!.\s]+$/, "");
+}
+
 // The time this many days before now
 export function daysAgo(days) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);

@@ -1,6 +1,7 @@
 import { supabase } from "@/app/api/clients";
 import { getEmbeddings } from "@/app/api/embedding";
 import { UserError, isOutOfCredit, messageForUser } from "@/app/api/errors";
+import { knowledgeChanged } from "@/app/api/stats";
 import { streamJsonLines } from "@/app/api/stream";
 import { takeQuota } from "@/app/api/usage";
 import { LIMITS } from "@/app/limits";
@@ -50,6 +51,7 @@ export function saveKnowledge(user, prepare) {
 
       await replaceDocuments(context, text, rows);
       created = null; // saved: keep it
+      await knowledgeChanged(user.uid);
       console.log(`Saved ${rows.length} pieces for context ${context.id}`);
       send({ percentage: 100, done: true, contextId: context.id });
     } catch (error) {

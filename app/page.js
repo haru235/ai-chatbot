@@ -545,8 +545,9 @@ export default function Home() {
                     )}
                     {setupTab === "stats" && (
                       <StatsPanel
-                        onAddAnswer={(question) => {
-                          setNoteStart({ text: `Q: ${question}\nA: ` });
+                        onAddAnswer={(questions) => {
+                          // A few wordings help the note match however it's asked
+                          setNoteStart({ text: `${questions.slice(0, 5).map((question) => `Q: ${question}`).join("\n")}\nA: ` });
                           setSetupTab("knowledge");
                         }}
                       />

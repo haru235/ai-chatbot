@@ -3,6 +3,7 @@ import { getSignedInUser } from "@/app/api/auth";
 import { supabase } from "@/app/api/clients";
 import { jsonError, signInFirst } from "@/app/api/http";
 import { isContextId } from "@/app/api/knowledge";
+import { knowledgeChanged } from "@/app/api/stats";
 
 // The list is per user and changes often, so never cache it
 export const dynamic = "force-dynamic";
@@ -52,5 +53,6 @@ export async function DELETE(req) {
     return jsonError("Couldn't delete it. Please try again.", 500);
   }
   if (!data.length) return jsonError("Not found.", 404);
+  await knowledgeChanged(user.uid);
   return NextResponse.json({ ok: true });
 }

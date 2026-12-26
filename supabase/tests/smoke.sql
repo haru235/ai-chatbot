@@ -36,6 +36,7 @@ begin
   -- Stats
   insert into chat_events (user_id, question, matches, best_match, answered) values ('test-user', 'Hi?', 0, null, false);
   assert (select count(*) from chat_events where user_id = 'test-user') = 1, 'stats saved';
+  assert (select not resolved and not recheck from chat_events where user_id = 'test-user'), 'a new question needs no second check';
 
   -- Website bots: one per owner, found by their public code
   insert into published_bots (id, user_id, bot, sites, visitor_limit)
