@@ -19,5 +19,6 @@ export const LIMITS = {
   botFallbackChars: 500, // "when the notes don't have the answer"
   botStarters: 3, // starter questions under the greeting
   botStarterChars: 80, // longest starter question
+  botTeaserChars: 80, // the message beside the bubble
   botLogoChars: 100000, // the shrunken logo as a data URL (the Firestore rules allow the same)
 };

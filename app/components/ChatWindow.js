@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Fab, IconButton, Paper, Portal, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Fab, IconButton, Paper, Portal, TextField, ThemeProvider, Tooltip, Typography } from "@mui/material";
 import { Check, Close, ContentCopy, DeleteSweep, KeyboardArrowDown, Send, Stop } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import { LIMITS } from "@/app/limits";
-import { brandButtonSx, brandSx, errorText } from "@/app/theme";
+import { brandButtonSx, brandSx, chatColors, darkTheme, lightTheme } from "@/app/theme";
 import BotAvatar from "./BotAvatar";
+import useChatMode from "./useChatMode";
 import useKeyboardSpace from "./useKeyboardSpace";
 
-// How chat replies render their markdown
+// How chat replies render their markdown. The colors are chatColors in theme.js.
 const MARKDOWN_COMPONENTS = {
   p: ({ children }) => <p style={{ margin: "0.25rem 0" }}>{children}</p>,
   ol: ({ children }) => <ol style={{ paddingLeft: "1.5rem", margin: "0.5rem 0" }}>{children}</ol>,
   ul: ({ children }) => <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0" }}>{children}</ul>,
   li: ({ children }) => <li style={{ marginBottom: "0.25rem" }}>{children}</li>,
   blockquote: ({ children }) => (
-    <blockquote style={{ borderLeft: "4px solid #ddd", paddingLeft: "1rem", margin: "0.5rem 0", color: "#d0d0d0" }}>
+    <blockquote style={{ borderLeft: "4px solid var(--chat-outline)", paddingLeft: "1rem", margin: "0.5rem 0", color: "var(--chat-muted)" }}>
       {children}
     </blockquote>
   ),
   code: ({ children }) => (
-    <code style={{ backgroundColor: "#333", padding: "2px 4px", borderRadius: "4px", color: "#f5f5f5" }}>{children}</code>
+    <code style={{ backgroundColor: "var(--chat-code)", padding: "2px 4px", borderRadius: "4px" }}>{children}</code>
   ),
   pre: ({ children }) => (
-    <pre style={{ backgroundColor: "#333", padding: "0.75rem", borderRadius: "4px", overflowX: "auto" }}>{children}</pre>
+    <pre style={{ backgroundColor: "var(--chat-code)", padding: "0.75rem", borderRadius: "4px", overflowX: "auto" }}>{children}</pre>
   ),
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: "#61dafb", textDecoration: "none" }}>{children}</a>
+    <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: "var(--chat-link)", textDecoration: "none" }}>{children}</a>
   ),
   img: ({ alt, src }) => (
     // eslint-disable-next-line @next/next/no-img-element -- images in replies come from any site, with unknown sizes
@@ -38,8 +39,8 @@ const MARKDOWN_COMPONENTS = {
       <table style={{ width: "100%", borderCollapse: "collapse" }}>{children}</table>
     </div>
   ),
-  th: ({ children }) => <th style={{ border: "1px solid #555", padding: "0.4rem", textAlign: "left" }}>{children}</th>,
-  td: ({ children }) => <td style={{ border: "1px solid #555", padding: "0.4rem", wordWrap: "break-word" }}>{children}</td>,
+  th: ({ children }) => <th style={{ border: "1px solid var(--chat-outline)", padding: "0.4rem", textAlign: "left" }}>{children}</th>,
+  td: ({ children }) => <td style={{ border: "1px solid var(--chat-outline)", padding: "0.4rem", wordWrap: "break-word" }}>{children}</td>,
 };
 
 // Three dots that pulse while the bot is thinking, before its reply starts
@@ -53,7 +54,7 @@ function TypingDots() {
             width: 7,
             height: 7,
             borderRadius: "50%",
-            bgcolor: "#d0d0d0",
+            bgcolor: "var(--chat-muted)",
             animation: "typing 1.2s ease-in-out infinite",
             animationDelay: `${i * 0.15}s`,
             "@keyframes typing": { "0%, 60%, 100%": { opacity: 0.3 }, "30%": { opacity: 1 } },
@@ -79,7 +80,7 @@ function CopyButton({ text }) {
   };
   return (
     <Tooltip title={copied ? "Copied" : "Copy"}>
-      <IconButton size="small" onClick={copy} aria-label={copied ? "Copied" : "Copy reply"} sx={{ color: "#b3b3b3", p: 0.5 }}>
+      <IconButton size="small" onClick={copy} aria-label={copied ? "Copied" : "Copy reply"} sx={{ color: "var(--chat-muted)", p: 0.5 }}>
         {copied ? <Check sx={{ fontSize: 16 }} /> : <ContentCopy sx={{ fontSize: 16 }} />}
       </IconButton>
     </Tooltip>
@@ -91,7 +92,8 @@ function CopyButton({ text }) {
 // there, because the blurred panel around the preview would otherwise hold
 // the full-screen window. It's drawn in the bot's brand color and neutral grays,
 // not in the app's own purple. onSend sends the draft, or the starter question
-// it's given. hasSources(id) says whether a reply offers "Why this answer?"
+// it's given. It's light or dark as the bot's theme says, and in the corner
+// bot.side. hasSources(id) says whether a reply offers "Why this answer?"
 // (none do unless it's given). animated grows the window out of the bubble's
 // corner, and back into it while closing is true; on owners' websites
 // public/embed.js does that to the whole frame.
@@ -107,6 +109,7 @@ export default function ChatWindow({
   const atBottom = useRef(true); // whether the visitor is reading the latest messages
   const [showJump, setShowJump] = useState(false);
   const keyboardSpace = useKeyboardSpace();
+  const mode = useChatMode(bot.theme);
 
   // The greeting, the history, and the reply that's streaming in
   const shown = [
@@ -170,195 +173,197 @@ export default function ChatWindow({
   const replyStreaming = streamingReply !== null;
 
   return (
-    <Portal disablePortal={!isPhone}>
-      <Paper
-        elevation={8}
-        role="dialog"
-        aria-label={`Chat with ${bot.name}`}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
-        style={isPhone && keyboardSpace ? { top: keyboardSpace.top, bottom: "auto", height: keyboardSpace.height } : undefined}
-        sx={{
-          position: { xs: "fixed", sm: "absolute" },
-          inset: { xs: 0, sm: "auto" },
-          right: { sm: 20 },
-          bottom: { sm: 92 },
-          width: { xs: "100%", sm: 370 },
-          height: { xs: "100%", sm: "min(540px, calc(100% - 112px))" },
-          display: "flex",
-          flexDirection: "column",
-          borderRadius: { xs: 0, sm: 3 },
-          overflow: "hidden",
-          bgcolor: "#1e1e1e",
-          zIndex: 1300,
-          ...(animated && {
-            transformOrigin: "bottom right",
-            animation: closing ? "shrink-out 0.16s ease-in forwards" : "grow-in 0.22s cubic-bezier(0.2, 0, 0, 1)",
-            "@keyframes grow-in": { from: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
-            "@keyframes shrink-out": { to: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
-            "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-          }),
-        }}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, ...brandSx(bot.color) }}>
-          <BotAvatar bot={bot} size={30} />
-          <Typography sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>{bot.name}</Typography>
-          <Tooltip title="Clear chat">
-            <span>
-              <IconButton
-                ref={clearButton}
-                size="small"
-                color="inherit"
-                onClick={onClear}
-                disabled={isLoading || isEmpty}
-                aria-label="Clear chat"
-                sx={{ "&.Mui-disabled": { color: "inherit", opacity: 0.45 } }}
-              >
-                <DeleteSweep fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <IconButton size="small" color="inherit" onClick={onClose} aria-label="Close chat">
-            <Close fontSize="small" />
-          </IconButton>
-        </Box>
-
-        <Box
-          ref={setList}
-          onScroll={handleScroll}
-          onWheel={stopFollowing}
-          onTouchMove={stopFollowing}
-          role="log"
-          aria-label="Conversation"
-          aria-busy={replyStreaming}
-          sx={{ flexGrow: 1, overflowY: "auto", overscrollBehavior: "contain", p: 1.5, position: "relative" }}
+    <ThemeProvider theme={mode === "light" ? lightTheme : darkTheme}>
+      <Portal disablePortal={!isPhone}>
+        <Paper
+          elevation={8}
+          role="dialog"
+          aria-label={`Chat with ${bot.name}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onClose();
+          }}
+          style={isPhone && keyboardSpace ? { top: keyboardSpace.top, bottom: "auto", height: keyboardSpace.height } : undefined}
+          sx={{
+            position: { xs: "fixed", sm: "absolute" },
+            inset: { xs: 0, sm: "auto" },
+            [bot.side]: { xs: 0, sm: 20 },
+            bottom: { sm: 92 },
+            width: { xs: "100%", sm: 370 },
+            height: { xs: "100%", sm: "min(540px, calc(100% - 112px))" },
+            display: "flex",
+            flexDirection: "column",
+            borderRadius: { xs: 0, sm: 3 },
+            overflow: "hidden",
+            ...chatColors[mode],
+            colorScheme: mode, // for scrollbars and the text cursor
+            zIndex: 1300,
+            ...(animated && {
+              transformOrigin: `bottom ${bot.side}`,
+              animation: closing ? "shrink-out 0.16s ease-in forwards" : "grow-in 0.22s cubic-bezier(0.2, 0, 0, 1)",
+              "@keyframes grow-in": { from: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
+              "@keyframes shrink-out": { to: { opacity: 0, transform: "translateY(16px) scale(0.9)" } },
+              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+            }),
+          }}
         >
-          {shown.map((msg, index) => (
-            <Box
-              key={msg.id || `m${index}`}
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: msg.role === "assistant" ? "flex-start" : "flex-end",
-                mb: 1,
-                "&:hover .copy, &:focus-within .copy": { opacity: 1 },
-              }}
-            >
-              <Paper
-                elevation={1}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, ...brandSx(bot.color) }}>
+            <BotAvatar bot={bot} size={30} />
+            <Typography sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>{bot.name}</Typography>
+            <Tooltip title="Clear chat">
+              <span>
+                <IconButton
+                  ref={clearButton}
+                  size="small"
+                  color="inherit"
+                  onClick={onClear}
+                  disabled={isLoading || isEmpty}
+                  aria-label="Clear chat"
+                  sx={{ "&.Mui-disabled": { color: "inherit", opacity: 0.45 } }}
+                >
+                  <DeleteSweep fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <IconButton size="small" color="inherit" onClick={onClose} aria-label="Close chat">
+              <Close fontSize="small" />
+            </IconButton>
+          </Box>
+
+          <Box
+            ref={setList}
+            onScroll={handleScroll}
+            onWheel={stopFollowing}
+            onTouchMove={stopFollowing}
+            role="log"
+            aria-label="Conversation"
+            aria-busy={replyStreaming}
+            sx={{ flexGrow: 1, overflowY: "auto", overscrollBehavior: "contain", p: 1.5, position: "relative" }}
+          >
+            {shown.map((msg, index) => (
+              <Box
+                key={msg.id || `m${index}`}
                 sx={{
-                  px: 1.25,
-                  py: 0.75,
-                  maxWidth: "85%",
-                  fontSize: 14,
-                  overflowWrap: "anywhere",
-                  borderRadius: "12px",
-                  // The thin line keeps a very dark brand color visible on the dark chat
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  ...(msg.role === "assistant"
-                    ? { bgcolor: "rgba(255, 255, 255, 0.08)" }
-                    : { ...brandSx(bot.color), "& a": { color: "inherit !important", textDecoration: "underline !important" } }),
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: msg.role === "assistant" ? "flex-start" : "flex-end",
+                  mb: 1,
+                  "&:hover .copy, &:focus-within .copy": { opacity: 1 },
                 }}
               >
-                {msg.streaming && !msg.content
-                  ? <TypingDots />
-                  : <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>}
-              </Paper>
-              {msg.role === "assistant" && !msg.greeting && !msg.streaming && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}>
-                  {/* For the owner trying the bot; replies from before the page loaded don't have it */}
-                  {hasSources(msg.id) && (
-                    <Button
-                      size="small"
-                      onClick={() => onShowSources(msg.id)}
-                      sx={{ fontSize: 12, color: "#b3b3b3", px: 0.75, py: 0.25, minWidth: 0 }}
-                    >
-                      Why this answer?
-                    </Button>
-                  )}
-                  {/* Always shown on touch screens, which can't hover */}
-                  <Box className="copy" sx={{ opacity: { xs: 1, sm: 0 }, transition: "opacity 0.15s" }}>
-                    <CopyButton text={msg.content} />
-                  </Box>
-                </Box>
-              )}
-            </Box>
-          ))}
-          {/* Only until the visitor has asked something */}
-          {isEmpty && !isLoading && bot.starters.length > 0 && (
-            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.75, mt: 1.5 }}>
-              {bot.starters.map((question) => (
-                <Button
-                  key={question}
-                  size="small"
-                  variant="outlined"
-                  onClick={() => onSend(question)}
+                <Paper
+                  elevation={1}
                   sx={{
-                    textAlign: "left",
-                    overflowWrap: "anywhere",
+                    px: 1.25,
+                    py: 0.75,
                     maxWidth: "85%",
+                    fontSize: 14,
+                    overflowWrap: "anywhere",
                     borderRadius: "12px",
-                    color: "white",
-                    borderColor: "rgba(255, 255, 255, 0.4)",
-                    "&:hover": { borderColor: "white", bgcolor: "rgba(255, 255, 255, 0.08)" },
+                    border: "1px solid var(--chat-line)",
+                    ...(msg.role === "assistant"
+                      ? { bgcolor: "var(--chat-bubble)" }
+                      : { ...brandSx(bot.color), "& a": { color: "inherit !important", textDecoration: "underline !important" } }),
                   }}
                 >
-                  {question}
-                </Button>
-              ))}
+                  {msg.streaming && !msg.content
+                    ? <TypingDots />
+                    : <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>}
+                </Paper>
+                {msg.role === "assistant" && !msg.greeting && !msg.streaming && (
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}>
+                    {/* For the owner trying the bot; replies from before the page loaded don't have it */}
+                    {hasSources(msg.id) && (
+                      <Button
+                        size="small"
+                        onClick={() => onShowSources(msg.id)}
+                        sx={{ fontSize: 12, color: "var(--chat-muted)", px: 0.75, py: 0.25, minWidth: 0 }}
+                      >
+                        Why this answer?
+                      </Button>
+                    )}
+                    {/* Always shown on touch screens, which can't hover */}
+                    <Box className="copy" sx={{ opacity: { xs: 1, sm: 0 }, transition: "opacity 0.15s" }}>
+                      <CopyButton text={msg.content} />
+                    </Box>
+                  </Box>
+                )}
+              </Box>
+            ))}
+            {/* Only until the visitor has asked something */}
+            {isEmpty && !isLoading && bot.starters.length > 0 && (
+              <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.75, mt: 1.5 }}>
+                {bot.starters.map((question) => (
+                  <Button
+                    key={question}
+                    size="small"
+                    variant="outlined"
+                    onClick={() => onSend(question)}
+                    sx={{
+                      textAlign: "left",
+                      overflowWrap: "anywhere",
+                      maxWidth: "85%",
+                      borderRadius: "12px",
+                      color: "text.primary",
+                      borderColor: "var(--chat-outline)",
+                      "&:hover": { borderColor: "text.primary", bgcolor: "var(--chat-bubble)" },
+                    }}
+                  >
+                    {question}
+                  </Button>
+                ))}
+              </Box>
+            )}
+          </Box>
+          {showJump && (
+            <Box sx={{ position: "relative", height: 0 }}>
+              <Fab
+                size="small"
+                onClick={() => list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" })}
+                aria-label="Jump to the latest message"
+                sx={{ position: "absolute", right: 12, bottom: 8, bgcolor: "#333", color: "white", "&:hover": { bgcolor: "#444" } }}
+              >
+                <KeyboardArrowDown />
+              </Fab>
             </Box>
           )}
-        </Box>
-        {showJump && (
-          <Box sx={{ position: "relative", height: 0 }}>
-            <Fab
-              size="small"
-              onClick={() => list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" })}
-              aria-label="Jump to the latest message"
-              sx={{ position: "absolute", right: 12, bottom: 8, bgcolor: "#333", color: "white", "&:hover": { bgcolor: "#444" } }}
-            >
-              <KeyboardArrowDown />
-            </Fab>
-          </Box>
-        )}
 
-        {error && (
-          <Typography role="alert" variant="body2" sx={{ ...errorText, px: 1.5, pb: 1 }}>
-            {error}
-          </Typography>
-        )}
-        <Box sx={{ display: "flex", gap: 1, p: 1.5, pt: 0 }}>
-          <TextField
-            value={draft}
-            onChange={(e) => onDraftChange(e.target.value)}
-            placeholder="Type your message..."
-            slotProps={{ htmlInput: { maxLength: LIMITS.messageChars, "aria-label": "Message" } }}
-            fullWidth
-            size="small"
-            inputRef={setInput}
-            onKeyDown={handleKeyDown}
-            sx={{
-              "& .MuiOutlinedInput-root": {
-                "& fieldset": { borderColor: "rgba(255, 255, 255, 0.5)" },
-                "&.Mui-focused fieldset": { borderColor: "rgba(255, 255, 255, 0.8)" },
-              },
-              "& input::placeholder": { opacity: 0.65 },
-            }}
-          />
-          {/* While a reply is coming, the button stops it */}
-          <Tooltip title={isLoading ? "Stop the reply" : "Send"}>
-            <IconButton
-              onClick={isLoading ? onStop : () => onSend()}
-              onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
-              aria-label={isLoading ? "Stop the reply" : "Send"}
-              sx={{ ...brandButtonSx(bot.color), borderRadius: 2, width: 40, height: 40, flexShrink: 0, border: "1px solid rgba(255, 255, 255, 0.12)" }}
-            >
-              {isLoading ? <Stop fontSize="small" /> : <Send fontSize="small" />}
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </Paper>
-    </Portal>
+          {error && (
+            <Typography role="alert" variant="body2" sx={{ color: "var(--chat-error)", px: 1.5, pb: 1 }}>
+              {error}
+            </Typography>
+          )}
+          <Box sx={{ display: "flex", gap: 1, p: 1.5, pt: 0 }}>
+            <TextField
+              value={draft}
+              onChange={(e) => onDraftChange(e.target.value)}
+              placeholder="Type your message..."
+              slotProps={{ htmlInput: { maxLength: LIMITS.messageChars, "aria-label": "Message" } }}
+              fullWidth
+              size="small"
+              inputRef={setInput}
+              onKeyDown={handleKeyDown}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  "& fieldset": { borderColor: "var(--chat-outline)" },
+                  "&.Mui-focused fieldset": { borderColor: "text.primary" },
+                },
+                "& input::placeholder": { opacity: 0.65 },
+              }}
+            />
+            {/* While a reply is coming, the button stops it */}
+            <Tooltip title={isLoading ? "Stop the reply" : "Send"}>
+              <IconButton
+                onClick={isLoading ? onStop : () => onSend()}
+                onMouseDown={(e) => e.preventDefault()} // keep focus in the message box
+                aria-label={isLoading ? "Stop the reply" : "Send"}
+                sx={{ ...brandButtonSx(bot.color), borderRadius: 2, width: 40, height: 40, flexShrink: 0, border: "1px solid var(--chat-line)" }}
+              >
+                {isLoading ? <Stop fontSize="small" /> : <Send fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Paper>
+      </Portal>
+    </ThemeProvider>
   );
 }

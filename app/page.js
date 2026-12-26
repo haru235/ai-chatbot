@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { auth, db, fetchJson, post, postStream } from "./firebase";
 import { chatBody, readReply } from "./apiClient";
-import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
+import { DEFAULT_BOT, SAMPLE_BOT, cleanBot, lookOf } from "./bot";
 import { LIMITS } from "./limits";
 import { darkTheme, mutedText, toggleSx } from "./theme";
 import { noteForQuestions } from "./utils";
@@ -109,20 +109,26 @@ export default function Home() {
 
   const isSample = previewMode === "sample";
   // Your bot is previewed with the look being edited; the rest is as saved
-  const { color, logo, starters } = cleanBot(botForm);
-  const activeBot = isSample ? SAMPLE_BOT : { ...savedBot, color, logo, starters };
+  const activeBot = isSample ? SAMPLE_BOT : { ...savedBot, ...lookOf(cleanBot(botForm)) };
   const activeMessages = isSample ? sampleMessages : messages;
 
+  // Loads can overlap, as when a note is added while the first is still coming.
+  // Only the latest counts, or an older list could arrive last and replace it.
+  const latestLoad = useRef(0);
   const loadContexts = useCallback(async () => {
+    const load = ++latestLoad.current;
+    const isLatest = () => load === latestLoad.current;
     try {
       const { contexts: list } = await fetchJson("/api/contexts");
+      if (!isLatest()) return;
       setContexts(list);
       setContextsError("");
     } catch (error) {
+      if (!isLatest()) return;
       console.error("Error loading knowledge:", error);
       setContextsError(error.message);
     } finally {
-      setLoaded(withLoaded("contexts"));
+      if (isLatest()) setLoaded(withLoaded("contexts"));
     }
   }, []);
 
@@ -133,6 +139,7 @@ export default function Home() {
     const stopAuth = onAuthStateChanged(auth, (signedIn) => {
       stopMessages?.();
       stopMessages = null;
+      latestLoad.current++; // a list still loading is the previous user's
       setUser(signedIn);
       setAuthChecked(true);
       setChatOpen(false);

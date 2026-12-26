@@ -36,6 +36,28 @@ test("the bot answers from a note, says why, and forgets it once deleted", async
   await ask(page, "Is parking expensive?", "I'm not sure about that.");
 });
 
+test("a slow first load doesn't hide a note added meanwhile", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let first = true;
+  await page.route("**/api/contexts", async (route) => {
+    if (!first) return route.continue();
+    first = false;
+    const response = await route.fetch(); // the list before the note
+    await held;
+    await route.fulfill({ response });
+  });
+  await signIn(page);
+  await addNote(page, "Parking is free behind the shop.");
+  const note = page.locator("#setup-panel").getByText("Parking is free behind the shop.");
+  await expect(note).toBeVisible();
+  const late = page.waitForResponse("**/api/contexts");
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+  await expect(note).toBeVisible();
+});
+
 test("Find gaps lists what isn't covered, and an answer closes the gap", async ({ page }) => {
   await signIn(page);
   await saveBot(page, { name: "Pine Helper", identity: "The assistant of Pine Street Cafe." });
@@ -80,7 +102,7 @@ test("signing out leaves nothing behind for the next person", async ({ page }) =
   await addNote(page, "Parking is free behind the shop.");
   await page.getByRole("button", { name: /^Chat with/ }).click();
   await ask(page, "Do you sell giftcards?", "I'm not sure about that.");
-  await page.getByRole("textbox", { name: "Message" }).fill("Half a message");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("Half a message");
   await openTab(page, "Stats");
   await expect(async () => {
     await page.getByRole("button", { name: "Refresh stats" }).click();
@@ -96,6 +118,6 @@ test("signing out leaves nothing behind for the next person", async ({ page }) =
   await expect(page.getByText("Nothing added yet.")).toBeVisible();
   await expect(noteBox(page)).toHaveValue("");
   await page.getByRole("button", { name: /^Chat with/ }).click();
-  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("");
   await expect(page.getByRole("log").getByText("Do you sell giftcards?")).toHaveCount(0);
 });

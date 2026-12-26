@@ -73,7 +73,8 @@ export default function SitePreview({ isSample, bot, chatOpen, onToggleChat, chi
         bot={bot}
         open={chatOpen}
         onClick={onToggleChat}
-        sx={{ position: "absolute", right: 20, bottom: 20 }}
+        showTeaser
+        sx={{ position: "absolute", [bot.side]: 20, bottom: 20 }}
       />
     </Box>
   );

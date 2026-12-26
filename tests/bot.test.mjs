@@ -12,6 +12,7 @@ test("missing or unknown fields fall back to the defaults", () => {
   const old = cleanBot({ name: "Old", identity: "x", onlyNotes: false, updatedAt: 1 });
   assert.equal(old.color, DEFAULT_BOT.color);
   assert.deepEqual(old.starters, []);
+  assert.deepEqual([old.theme, old.side, old.teaser], ["dark", "right", ""]);
   assert.equal(old.onlyNotes, false);
   assert.ok(!("updatedAt" in old));
   assert.equal(cleanBot({ name: "  ", greeting: "" }).name, DEFAULT_BOT.name);
@@ -42,6 +43,13 @@ test("only small PNG or WebP pictures are kept as the logo", () => {
     `data:image/png;base64,${"A".repeat(100000)}`,
     5,
   ]) assert.equal(cleanBot({ logo: bad }).logo, "", String(bad).slice(0, 40));
+});
+
+test("theme and corner are one of the choices, and the message is short", () => {
+  const chosen = cleanBot({ theme: "auto", side: "left", teaser: ` ${"t".repeat(100)}` });
+  assert.deepEqual([chosen.theme, chosen.side, chosen.teaser.length], ["auto", "left", 80]);
+  const invalid = cleanBot({ theme: "blue", side: "top", teaser: 5 });
+  assert.deepEqual([invalid.theme, invalid.side, invalid.teaser], ["dark", "right", ""]);
 });
 
 test("starter questions: up to three, trimmed, no blanks or repeats", () => {

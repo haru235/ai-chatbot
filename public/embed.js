@@ -1,7 +1,7 @@
 /*
  * ConvoCraft chat bubble. Owners add it to their website with:
  *   <script src="https://<this site>/embed.js" data-bot="<code>" async></script>
- * It adds a frame in the bottom-right corner that shows their bot's bubble,
+ * It adds a frame in a bottom corner, the one the owner chose, that shows their bot's bubble,
  * and grows into the chat when a visitor opens it.
  */
 (function () {
@@ -15,11 +15,13 @@
   frame.src = origin + "/embed/" + encodeURIComponent(id);
   frame.title = "Chat";
   frame.setAttribute("allow", "clipboard-write");
-  var base = "position:fixed;border:0;margin:0;padding:0;z-index:2147483000;background:transparent;color-scheme:normal;max-width:100%;max-height:100%;transform-origin:bottom right;";
+  var base = "position:fixed;border:0;margin:0;padding:0;z-index:2147483000;background:transparent;color-scheme:normal;max-width:100%;max-height:100%;";
   var state = "hidden"; // until the frame says it has a bot to show
+  var side = "right"; // or "left", as the frame says
 
   function layout() {
     var size;
+    var gap = side + (state === "open" ? ":16px;" : ":0;");
     if (state === "open" && window.innerWidth < 600) {
       // Full screen, or what a phone's keyboard leaves of it. The keyboard covers
       // the page without resizing it, and the browser slides the page up to show
@@ -27,17 +29,17 @@
       // (Zooming in also shrinks the visible part, but isn't a keyboard.)
       var view = window.visualViewport;
       size = view && Math.abs(view.scale - 1) < 0.01 && view.height < window.innerHeight - 1
-        ? "right:0;top:" + view.offsetTop + "px;width:100%;height:" + view.height + "px;"
-        : "right:0;bottom:0;width:100%;height:100%;";
+        ? "left:0;top:" + view.offsetTop + "px;width:100%;height:" + view.height + "px;"
+        : "left:0;bottom:0;width:100%;height:100%;";
     } else if (state === "open") {
-      size = "right:16px;bottom:16px;width:400px;height:" + Math.min(640, window.innerHeight - 32) + "px;"
+      size = gap + "bottom:16px;width:400px;height:" + Math.min(640, window.innerHeight - 32) + "px;"
         + "border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.3);";
     } else if (state === "closed") {
-      size = "right:0;bottom:0;width:88px;height:88px;";
+      size = gap + "bottom:0;width:88px;height:88px;";
     } else {
-      size = "right:0;bottom:0;width:0;height:0;";
+      size = gap + "bottom:0;width:0;height:0;";
     }
-    frame.style.cssText = base + size;
+    frame.style.cssText = base + "transform-origin:bottom " + side + ";" + size;
   }
 
   // The chat grows out of the bubble's corner, and back into it. The whole
@@ -52,7 +54,7 @@
     animation = frame.animate([from, to], options);
   }
 
-  // The bubble's hover text, to its left. The frame says when, as only it sees
+  // The bubble's hover text, beside it. The frame says when, as only it sees
   // the mouse over the bubble. Screen readers get it from the button itself.
   // The page seeing the mouse move means it's off the bubble, so that hides
   // the text too, in case the frame missed the mouse leaving.
@@ -63,12 +65,49 @@
     document.removeEventListener("pointermove", hideLabel);
   }
   function showLabel(text) {
+    if (teaser) return; // it's in the same place
     label.textContent = text;
-    label.style.cssText = "position:fixed;right:82px;bottom:44px;transform:translateY(50%);z-index:2147483000;"
+    label.style.cssText = "position:fixed;" + side + ":82px;bottom:44px;transform:translateY(50%);z-index:2147483000;"
       + "box-sizing:border-box;max-width:min(260px,calc(100% - 98px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
       + "padding:6px 10px;border-radius:8px;background:#333;color:#fff;font:13px/1.4 system-ui,sans-serif;pointer-events:none;";
     document.body.appendChild(label);
     document.addEventListener("pointermove", hideLabel);
+  }
+
+  // The owner's message beside the bubble, inviting visitors to open the chat.
+  // It's on the page, not in the frame, so it covers no more of it than it has
+  // to. "all:initial" keeps the site's own button styles out of it, and
+  // "outline:revert" keeps the browser's ring around the focused one.
+  var teaser = null;
+  function hideTeaser() {
+    if (teaser) teaser.remove();
+    teaser = null;
+  }
+  function teaserButton(style, onClick) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.style.cssText = "all:initial;outline:revert;cursor:pointer;color:inherit;border-radius:12px;" + style;
+    button.addEventListener("click", onClick);
+    teaser.appendChild(button);
+    return button;
+  }
+  function showTeaser(text, dark) {
+    hideTeaser();
+    hideLabel();
+    teaser = document.createElement("div");
+    teaser.style.cssText = "all:initial;position:fixed;" + side + ":84px;bottom:44px;transform:translateY(50%);z-index:2147483000;"
+      + "box-sizing:border-box;display:flex;align-items:flex-start;max-width:min(260px,calc(100% - 100px));border-radius:12px;"
+      + "font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,0.25);"
+      + (dark ? "background:#1e1e1e;color:#fff;" : "background:#fff;color:#1f1f1f;");
+    teaserButton("font:inherit;padding:10px 0 10px 14px;min-width:0;overflow-wrap:anywhere;", function () {
+      hideTeaser();
+      frame.contentWindow.postMessage({ convocraft: "open" }, "*");
+    }).textContent = text;
+    var close = teaserButton("font:18px/20px system-ui,sans-serif;padding:10px 12px;flex-shrink:0;", hideTeaser);
+    close.textContent = "\u00d7";
+    close.setAttribute("aria-label", "Close message");
+    document.body.appendChild(teaser);
+    if (teaser.animate) teaser.animate([{ opacity: 0 }, { opacity: 1 }], 200);
   }
 
   // A link in a reply to a page of this same site: goes there in this tab, or
@@ -103,8 +142,10 @@
       // Not when a chat left open on the last page comes back ("hidden" to "open")
       var clicked = state === "closed" && next === "open";
       state = next;
+      side = event.data.side === "left" ? "left" : "right";
       layout();
       hideLabel();
+      if (state !== "closed") hideTeaser();
       if (animation) animation.cancel();
       if (clicked) animate(small, full, { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" });
     }
@@ -118,6 +159,8 @@
     var text = event.data && event.data.convocraftLabel;
     if (text === "") hideLabel();
     else if (typeof text === "string" && state === "closed") showLabel(text);
+    var invite = event.data && event.data.convocraftTeaser;
+    if (typeof invite === "string" && state === "closed") showTeaser(invite, event.data.dark === true);
   });
   window.addEventListener("resize", layout);
   if (window.visualViewport) {

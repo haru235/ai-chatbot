@@ -1,4 +1,4 @@
-import { addNote, ask, expect, saveBot, signIn, siteWith, test, turnOnWebsite } from "./helpers.mjs";
+import { addNote, ask, expect, openTab, saveBot, signIn, siteWith, test, turnOnWebsite } from "./helpers.mjs";
 
 // The bubble on an owner's own website
 
@@ -72,3 +72,50 @@ test("only the sites the owner lists can show the bubble", async ({ page }, test
   await refused;
   await expect(visitor.frameLocator("iframe[title=Chat]").getByRole("button")).toHaveCount(0);
 });
+
+test("the owner's look: a light chat, in the left corner, with a message beside the bubble", async ({ page }, testInfo) => {
+  await openTab(page, "Your bot");
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await page.getByRole("button", { name: "Bottom left" }).click();
+  await page.getByLabel("Message beside the bubble").fill("Questions? Ask me.");
+  await expect(page.getByRole("button", { name: "Questions? Ask me." })).toBeVisible(); // in the preview, before saving
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/^Saved\./)).toBeVisible();
+  const bot = await turnOnWebsite(page);
+
+  await page.goto(siteWith(bot, testInfo));
+  const frame = page.locator("iframe[title=Chat]");
+  const chat = page.frameLocator("iframe[title=Chat]");
+  const teaser = page.getByRole("button", { name: "Questions? Ask me." });
+  await expect(teaser).toBeVisible();
+  expect((await frame.boundingBox()).x).toBe(0);
+  await teaser.click();
+  await expect(teaser).toBeHidden();
+  const dialog = chat.getByRole("dialog", { name: "Chat with Pine Helper" });
+  await expect(dialog).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  expect((await frame.boundingBox()).x).toBe(16);
+
+  // Once per visit
+  await chat.getByRole("button", { name: "Close chat" }).click();
+  await page.reload();
+  await expect(chat.getByRole("button", { name: "Chat with Pine Helper" })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(teaser).toHaveCount(0);
+});
+
+for (const [colorScheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(30, 30, 30)"]]) {
+  test(`an automatic chat window is ${colorScheme} on a ${colorScheme} device`, async ({ page }, testInfo) => {
+    await openTab(page, "Your bot");
+    await page.getByRole("button", { name: "Look", exact: true }).click();
+    await page.getByRole("button", { name: "Automatic" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText(/^Saved\./)).toBeVisible();
+    const bot = await turnOnWebsite(page);
+    await page.emulateMedia({ colorScheme });
+    await page.goto(siteWith(bot, testInfo));
+    const chat = page.frameLocator("iframe[title=Chat]");
+    await chat.getByRole("button", { name: "Chat with Pine Helper" }).click();
+    await expect(chat.getByRole("dialog")).toHaveCSS("background-color", background);
+  });
+}

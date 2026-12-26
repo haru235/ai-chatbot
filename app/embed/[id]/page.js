@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { cleanBot } from "@/app/bot";
+import { cleanBot, lookOf } from "@/app/bot";
 import { findPublished, hasMessagesLeft } from "@/app/api/embed";
 import { openAIOutage } from "@/app/api/outage";
 import EmbedChat from "@/app/components/EmbedChat";
@@ -22,8 +22,8 @@ export default async function EmbedPage({ params }) {
       ? await Promise.all([hasMessagesLeft(id, published, { headers: await headers() }), openAIOutage()])
       : [];
     if (messagesLeft && !outage) {
-      const { name, greeting, color, logo, starters } = cleanBot(published.bot);
-      bot = { name, greeting, color, logo, starters };
+      const saved = cleanBot(published.bot);
+      bot = { name: saved.name, greeting: saved.greeting, ...lookOf(saved) }; // not its instructions
     }
   } catch (error) {
     console.error(error);

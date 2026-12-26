@@ -3,7 +3,9 @@ import { LIMITS } from "./limits";
 // The owner's setup for their chatbot: what it's called, how it greets
 // visitors, who it is, what it does when the notes don't have the answer, and
 // how its chat looks. color is "#rrggbb", logo a small image as a data URL (or
-// empty), and starters the questions offered under the greeting. Shared by the
+// empty), and starters the questions offered under the greeting. theme is
+// "dark", "light" or "auto" (as the visitor's device), side the corner the
+// bubble is in, and teaser a short message beside it (or empty). Shared by the
 // page (the setup form) and the chat API (the instructions).
 export const DEFAULT_BOT = {
   name: "Assistant",
@@ -14,13 +16,20 @@ export const DEFAULT_BOT = {
   color: "#7c4dff",
   logo: "",
   starters: [],
+  theme: "dark",
+  side: "right",
+  teaser: "",
 };
+
+export const THEMES = ["light", "dark", "auto"];
+export const SIDES = ["left", "right"];
 
 const FIELD_LIMITS = {
   name: LIMITS.botNameChars,
   greeting: LIMITS.botGreetingChars,
   identity: LIMITS.botIdentityChars,
   fallback: LIMITS.botFallbackChars,
+  teaser: LIMITS.botTeaserChars,
 };
 
 // A color code like "#1A73E8", "1a73e8" or "#18e" as "#rrggbb", or null if it
@@ -55,12 +64,19 @@ export function cleanBot(bot) {
     color: parseColor(bot?.color) || DEFAULT_BOT.color,
     logo: cleanLogo(bot?.logo),
     starters: cleanStarters(bot?.starters),
+    theme: THEMES.includes(bot?.theme) ? bot.theme : DEFAULT_BOT.theme,
+    side: SIDES.includes(bot?.side) ? bot.side : DEFAULT_BOT.side,
   };
   for (const [field, max] of Object.entries(FIELD_LIMITS)) {
     const value = typeof bot?.[field] === "string" ? bot[field].trim().slice(0, max) : "";
     clean[field] = value || (field === "name" || field === "greeting" ? DEFAULT_BOT[field] : "");
   }
   return clean;
+}
+
+// Only how a bot's chat looks, which the preview shows before it's saved
+export function lookOf({ color, logo, starters, theme, side, teaser }) {
+  return { color, logo, starters, theme, side, teaser };
 }
 
 // The built-in sample: a made-up coffee shop, so anyone can see the idea
@@ -77,6 +93,9 @@ export const SAMPLE_BOT = {
   color: "#8d4f2b",
   logo: "",
   starters: ["When are you open on weekends?", "Do you have oat milk?", "How much is shipping?"],
+  theme: "dark",
+  side: "right",
+  teaser: "",
 };
 
 export const SAMPLE_NOTE = `Harbor Bean Coffee: hours, menu and policies

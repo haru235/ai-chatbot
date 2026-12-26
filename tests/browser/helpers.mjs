@@ -45,7 +45,7 @@ export async function addNote(page, text) {
 // Asks a question in an open chat (on the page, or in a frame) and waits for
 // the reply to be complete
 export async function ask(chat, question, reply) {
-  await chat.getByRole("textbox", { name: "Message" }).fill(question);
+  await chat.getByRole("textbox", { name: "Message", exact: true }).fill(question);
   await chat.getByRole("button", { name: "Send" }).click();
   const log = chat.getByRole("log");
   await expect(log.getByText(question)).toBeVisible();

@@ -7,15 +7,20 @@ import { chatBody, readReply } from "@/app/apiClient";
 import { darkTheme } from "@/app/theme";
 import BubbleButton from "./BubbleButton";
 import ChatWindow from "./ChatWindow";
+import useChatMode from "./useChatMode";
 import useClosing from "./useClosing";
 
 // Tells public/embed.js on the owner's page how big to make the frame:
 // "hidden" (no bot), "closed" (just the bubble), "open" (the chat) or
-// "closing" (the chat, on its way out)
-const tellPage = (state) => window.parent.postMessage({ convocraft: state }, "*");
+// "closing" (the chat, on its way out). side is the corner it's in.
+const tellPage = (state, side) => window.parent.postMessage({ convocraft: state, side }, "*");
 // Has it show the bubble's hover text on the page, as the frame is only as big
 // as the bubble. (Widening the frame would move the bubble under the mouse.)
 const tellLabel = (text) => window.parent.postMessage({ convocraftLabel: text }, "*");
+
+// The owner's message beside the bubble, which the page shows too
+const tellTeaser = (text, dark) => window.parent.postMessage({ convocraftTeaser: text, dark }, "*");
+const TEASER_DELAY = 2000; // ms after the bubble shows, so visitors see the page first
 
 // Links in replies open in a new tab, except those to the site the chat is on
 // (which the browser gives as the referrer): the page goes there itself, or
@@ -61,6 +66,7 @@ export default function EmbedChat({ id, bot }) {
   const [error, setError] = useState("");
   const replyControl = useRef(null);
   const bubble = useRef(null);
+  const mode = useChatMode(bot?.theme);
 
   // Restore this tab's chat once on the visitor's side, where storage is
   useEffect(() => {
@@ -76,9 +82,9 @@ export default function EmbedChat({ id, bot }) {
     if (!ready) return;
     store(key, { messages, open });
     // The frame is transparent around the bubble only if its color scheme
-    // matches the owner's page (usually light); the open chat is dark.
-    document.documentElement.style.colorScheme = open ? "dark" : "normal";
-  }, [ready, key, messages, open]);
+    // matches the owner's page (usually light); the open chat covers it.
+    document.documentElement.style.colorScheme = open ? mode : "normal";
+  }, [ready, key, messages, open, mode]);
 
   const [closing, close] = useClosing(() => {
     setOpen(false);
@@ -88,15 +94,28 @@ export default function EmbedChat({ id, bot }) {
   useEffect(() => {
     if (!ready) return;
     if (!bot) tellPage("hidden");
-    else if (open) tellPage(closing ? "closing" : "open");
-    else tellPage("closed");
+    else if (open) tellPage(closing ? "closing" : "open", bot.side);
+    else tellPage("closed", bot.side);
   }, [ready, bot, open, closing]);
 
+  // Invites visitors who haven't chatted yet, once per visit
+  const teaser = ready && !open && messages.length === 0 ? bot?.teaser : "";
+  useEffect(() => {
+    if (!teaser || load(`${key}:invited`, false)) return;
+    const timer = setTimeout(() => {
+      store(`${key}:invited`, true);
+      tellTeaser(teaser, mode === "dark");
+    }, TEASER_DELAY);
+    return () => clearTimeout(timer);
+  }, [key, teaser, mode]);
+
   // On phones the open chat covers the page, so the page has it close before
-  // following a link
+  // following a link. Clicking the message beside the bubble opens the chat.
   useEffect(() => {
     const onMessage = (event) => {
-      if (event.source === window.parent && event.data?.convocraft === "close" && open) close();
+      if (event.source !== window.parent) return;
+      if (event.data?.convocraft === "close" && open) close();
+      if (event.data?.convocraft === "open") setOpen(true);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -174,7 +193,7 @@ export default function EmbedChat({ id, bot }) {
           bot={bot}
           onClick={() => setOpen(true)}
           onLabel={tellLabel}
-          sx={{ position: "fixed", right: 16, bottom: 16 }}
+          sx={{ position: "fixed", right: 16, bottom: 16 }} // the middle of the frame, in either corner
         />
       )}
     </ThemeProvider>
