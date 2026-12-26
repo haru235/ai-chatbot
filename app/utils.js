@@ -36,6 +36,12 @@ export function questionKey(question) {
   return question.trim().toLowerCase().replace(/[?!.\s]+$/, "");
 }
 
+// The start of a note that answers these questions, ready for the answer. A few
+// wordings help the note match however it's asked.
+export function noteForQuestions(questions) {
+  return `${questions.slice(0, 5).map((question) => `Q: ${question}`).join("\n")}\nA: `;
+}
+
 // The time this many days before now
 export function daysAgo(days) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);

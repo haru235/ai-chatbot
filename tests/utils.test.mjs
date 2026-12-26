@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeSource, isValidHttpUrl, splitPieceLabel } from "@/app/utils";
+import { describeSource, isValidHttpUrl, noteForQuestions, splitPieceLabel } from "@/app/utils";
 import { UserError, isOutOfBudget, isOutOfCredit, messageForUser } from "@/app/api/errors";
 
 test("only http and https addresses count as web addresses", () => {
@@ -40,4 +40,9 @@ test("a used-up budget is told apart from asking too fast", () => {
   assert.ok(isOutOfBudget({ status: 429, type: "insufficient_quota", code: "something_new" }));
   assert.ok(!isOutOfBudget({ status: 429, type: "rate_limit_error", code: "slow_down" }));
   assert.ok(!isOutOfBudget(new Error("socket hang up")));
+});
+
+test("a note started from questions lists up to five of them, ready for the answer", () => {
+  assert.equal(noteForQuestions(["Is there parking?"]), "Q: Is there parking?\nA: ");
+  assert.equal(noteForQuestions(["1", "2", "3", "4", "5", "6"]), "Q: 1\nQ: 2\nQ: 3\nQ: 4\nQ: 5\nA: ");
 });

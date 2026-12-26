@@ -6,8 +6,9 @@ import {
 } from "@mui/material";
 import { Add, DeleteOutlined, Description, Edit, Language, Notes, Refresh, UploadFile } from "@mui/icons-material";
 import { LIMITS } from "@/app/limits";
-import { describeSource, isValidHttpUrl } from "@/app/utils";
+import { describeSource, isValidHttpUrl, noteForQuestions } from "@/app/utils";
 import { cardSx, errorText, fieldSx, mutedText, outlineColor, progressSx, purpleButtonSx, toggleSx } from "@/app/theme";
+import FindGaps from "./FindGaps";
 import Notice from "./Notice";
 
 const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"];
@@ -16,25 +17,37 @@ const KIND_NAMES = { url: "Web page", file: "File", text: "Note" };
 
 // The "Knowledge" tab: add notes, web pages and files, and manage what's been
 // added. onAdd gets { text }, { url } or { file } and resolves to true once
-// the addition is saved. A new noteStart ({ text }) starts a note with that
-// text, such as a question from the Stats tab to answer.
+// the addition is saved. noteStart ({ text }) starts it with a note, such as a
+// question from the Stats tab to answer. `gaps` is what FindGaps needs from
+// the page.
 export default function KnowledgePanel({
-  contexts, loadError, busy, progress, message, onAdd, onEdit, onRefresh, onDelete, noteStart,
+  contexts, loadError, busy, progress, message, onAdd, onEdit, onRefresh, onDelete, noteStart, gaps,
 }) {
   const [mode, setMode] = useState("text"); // "text", "url" or "file"
   const [input, setInput] = useState(noteStart?.text || "");
   const [file, setFile] = useState(null);
   const [inputError, setInputError] = useState("");
+  const [started, setStarted] = useState(noteStart ? 1 : 0); // how many notes were started for the owner to finish
   const fileInput = useRef(null);
   const noteBox = useRef(null);
 
   // Put the cursor after the started text, ready to type the answer
   useEffect(() => {
     const box = noteBox.current;
-    if (!noteStart || !box) return;
+    if (!started || !box) return;
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
-  }, [noteStart]);
+  }, [started]);
+
+  // Starts a note that answers a question from "Find gaps", after anything
+  // already written
+  const startAnswer = (questions) => {
+    if (busy) return;
+    const written = mode === "text" ? input.trim() : "";
+    switchMode("text");
+    setInput(`${written ? `${written}\n\n` : ""}${noteForQuestions(questions)}`);
+    setStarted((count) => count + 1);
+  };
 
   const switchMode = (next) => {
     if (!next) return;
@@ -200,6 +213,7 @@ export default function KnowledgePanel({
           </Paper>
         );
       })}
+      {contexts.length > 0 && <FindGaps {...gaps} onAddAnswer={startAnswer} />}
     </>
   );
 }

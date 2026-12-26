@@ -7,7 +7,6 @@ import { fetchJson } from "@/app/firebase";
 import { cardSx, errorText, linkSx, mutedText } from "@/app/theme";
 import { questionKey } from "@/app/utils";
 import ConfirmDialog from "./ConfirmDialog";
-import FindGaps from "./FindGaps";
 import QuestionCard from "./QuestionCard";
 import QuestionsPerDay from "./QuestionsPerDay";
 
@@ -66,9 +65,8 @@ function UncoveredItem({ item, onAddAnswer }) {
 }
 
 // The "Stats" tab: what visitors asked the owner's bot, and which questions
-// its knowledge didn't cover, each with a shortcut to add an answer. `gaps` is
-// what FindGaps needs from the page.
-export default function StatsPanel({ gaps, onAddAnswer }) {
+// its knowledge didn't cover, each with a shortcut to add an answer.
+export default function StatsPanel({ onAddAnswer }) {
   const [data, setData] = useState(null); // { days, questions }
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -191,8 +189,6 @@ export default function StatsPanel({ gaps, onAddAnswer }) {
           )}
         </>
       )}
-
-      <FindGaps {...gaps} onAddAnswer={onAddAnswer} />
 
       <ConfirmDialog
         open={confirmClear}

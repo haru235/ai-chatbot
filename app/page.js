@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Grid, IconButton, Paper, Tab, Tabs, ThemeProvider, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
   useMediaQuery,
 } from "@mui/material";
-import { Code, HelpOutlined } from "@mui/icons-material";
+import { HelpOutlined } from "@mui/icons-material";
 import {
   GoogleAuthProvider, deleteUser, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
 } from "firebase/auth";
@@ -18,6 +18,7 @@ import { chatBody, readReply } from "./apiClient";
 import { DEFAULT_BOT, SAMPLE_BOT, cleanBot } from "./bot";
 import { LIMITS } from "./limits";
 import { darkTheme, mutedText, toggleSx } from "./theme";
+import { noteForQuestions } from "./utils";
 import AccountMenu from "./components/AccountMenu";
 import BotSettings from "./components/BotSettings";
 import ChatWindow from "./components/ChatWindow";
@@ -32,13 +33,14 @@ import PageLoading from "./components/PageLoading";
 import SitePreview from "./components/SitePreview";
 import SourcesDialog from "./components/SourcesDialog";
 import StatsPanel from "./components/StatsPanel";
+import WebsiteButton from "./components/WebsiteButton";
 import Welcome from "./components/Welcome";
 import useClosing from "./components/useClosing";
 
 const panelHeight = { md: "calc(100vh - 140px)" };
 
 // Which parts of the signed-in account have loaded
-const NOTHING_LOADED = { bot: false, contexts: false, messages: false };
+const NOTHING_LOADED = { bot: false, contexts: false, messages: false, embed: false };
 const withLoaded = (part) => (parts) => (parts[part] ? parts : { ...parts, [part]: true });
 
 // Remembers in this browser that the owner closed the get-started list
@@ -51,6 +53,11 @@ export default function Home() {
   const [accountStatus, setAccountStatus] = useState(null); // { text, error } while or after deleting the account
   const [setupTab, setSetupTab] = useState("bot"); // "bot", "knowledge" or "stats"
   const isPhone = useMediaQuery(darkTheme.breakpoints.down("sm"));
+  // Where the preview doesn't fit beside the setup, it's a tab of its own. The
+  // setup tab stays as it was behind it, with anything half-typed.
+  const isNarrow = useMediaQuery(darkTheme.breakpoints.down("md"));
+  const [previewTab, setPreviewTab] = useState(false);
+  const onPreviewTab = isNarrow && previewTab;
 
   // Bot setup: the saved one the chat uses, and the one being edited
   const [savedBot, setSavedBot] = useState(DEFAULT_BOT);
@@ -83,7 +90,7 @@ export default function Home() {
   const [editing, setEditing] = useState(null); // the note being edited
   const [deleting, setDeleting] = useState(null); // the context waiting for delete confirmation
   const [noteStart, setNoteStart] = useState(null); // { text } to start a new note with, from the Stats tab
-  const [audit, setAudit] = useState(null); // the last "Find gaps" in the Stats tab (see FindGaps); kept until the page reloads
+  const [audit, setAudit] = useState(null); // the last "Find gaps" in the Knowledge tab (see FindGaps); kept until the page reloads
 
   // Chat: saved history for the user's bot; the sample's chat is kept only in this tab
   const [previewMode, setPreviewMode] = useState("mine"); // "mine" or "sample"
@@ -141,6 +148,7 @@ export default function Home() {
       setContexts([]);
       setAudit(null);
       setNoteStart(null);
+      setPreviewTab(false);
       setDraft("");
       setChatError("");
       setHasSavedBot(false);
@@ -175,7 +183,8 @@ export default function Home() {
           setEmbed(data.embed);
           setOutage(data.outage);
         })
-        .catch((error) => console.error("Error loading the website settings:", error));
+        .catch((error) => console.error("Error loading the website settings:", error))
+        .finally(() => setLoaded(withLoaded("embed")));
     });
     return () => {
       stopAuth();
@@ -403,14 +412,20 @@ export default function Home() {
     }
   };
 
+  const openSetup = (tab) => {
+    setSetupTab(tab);
+    setPreviewTab(false);
+  };
+
   const checklist = [
-    { label: "Name your bot and say who it is", done: hasSavedBot, onClick: () => setSetupTab("bot") },
-    { label: "Add what it should know", done: contexts.length > 0, onClick: () => setSetupTab("knowledge") },
+    { label: "Name your bot and say who it is", done: hasSavedBot, onClick: () => openSetup("bot") },
+    { label: "Add what it should know", done: contexts.length > 0, onClick: () => openSetup("knowledge") },
     {
       label: "Ask it a question in the preview",
       done: messages.length > 0,
       onClick: () => {
         switchPreview("mine");
+        setPreviewTab(true);
         setChatOpen(true);
       },
     },
@@ -422,7 +437,7 @@ export default function Home() {
     setChecklistState("hidden");
   }
   const hideChecklist = () => {
-    document.getElementById(`tab-${setupTab}`)?.focus(); // the button that had focus is about to go
+    document.getElementById(onPreviewTab ? "tab-preview" : `tab-${setupTab}`)?.focus(); // the button that had focus is about to go
     setChecklistState("hidden");
     localStorage.setItem(checklistKey(user.uid), "1");
   };
@@ -458,7 +473,13 @@ export default function Home() {
                     </IconButton>
                   </Tooltip>
                 </Box>
-                {user && <AccountMenu name={user.displayName} onSignOut={signOutUser} onDeleteAccount={handleDeleteAccount} />}
+                {user && (
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                    {/* On phones it's above the preview, as it doesn't fit here */}
+                    {!isPhone && loaded.bot && loaded.embed && <WebsiteButton enabled={embed?.enabled} onClick={() => setEmbedOpen(true)} />}
+                    <AccountMenu name={user.displayName} onSignOut={signOutUser} onDeleteAccount={handleDeleteAccount} />
+                  </Box>
+                )}
               </Box>
             </Grid>
 
@@ -489,20 +510,22 @@ export default function Home() {
                   flexDirection: "column",
                   height: panelHeight,
                   minHeight: { md: 560 },
+                  ...(onPreviewTab && { pb: 0 }),
                   bgcolor: "#1a1920",
                   borderRight: { md: "1px solid rgba(255, 255, 255, 0.1)" },
                 }}>
                   {checklistState === "shown" && <GettingStarted steps={checklist} onHide={hideChecklist} />}
                   <Tabs
-                    value={setupTab}
+                    value={onPreviewTab ? "preview" : setupTab}
                     onChange={(_, tab) => {
-                      setSetupTab(tab);
-                      setNoteStart(null);
+                      if (tab === "preview") return setPreviewTab(true);
+                      openSetup(tab);
+                      if (tab !== setupTab) setNoteStart(null);
                     }}
                     variant="fullWidth"
                     textColor="inherit"
                     sx={{
-                      mb: 2,
+                      mb: onPreviewTab ? 0 : 2,
                       minHeight: 40,
                       flexShrink: 0,
                       borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
@@ -514,8 +537,9 @@ export default function Home() {
                     <Tab value="bot" label="Your bot" id="tab-bot" aria-controls="setup-panel" />
                     <Tab value="knowledge" label={`Knowledge${contexts.length ? ` (${contexts.length})` : ""}`} id="tab-knowledge" aria-controls="setup-panel" />
                     <Tab value="stats" label="Stats" id="tab-stats" aria-controls="setup-panel" />
+                    {isNarrow && <Tab value="preview" label="Preview" id="tab-preview" aria-controls="preview-panel" />}
                   </Tabs>
-                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} sx={{ flexGrow: 1, overflowY: { md: "auto" }, pr: { md: 0.5 }, pl: 0.5, ml: -0.5 }}>
+                  <Box id="setup-panel" role="tabpanel" aria-labelledby={`tab-${setupTab}`} hidden={onPreviewTab} sx={{ flexGrow: 1, overflowY: { md: "auto" }, pr: { md: 0.5 }, pl: 0.5, ml: -0.5 }}>
                     {setupTab === "bot" && (
                       <BotSettings
                         form={botForm}
@@ -538,14 +562,13 @@ export default function Home() {
                         onRefresh={(context) => saveKnowledge("/api/addContext", { contextId: context.id }, "The web page was read again.")}
                         onDelete={setDeleting}
                         noteStart={noteStart}
+                        gaps={{ bot: savedBot, knowledgeKey: contexts.map((c) => `${c.id} ${c.updated_at}`).sort().join(), audit, setAudit }}
                       />
                     )}
                     {setupTab === "stats" && (
                       <StatsPanel
-                        gaps={{ bot: savedBot, knowledgeKey: contexts.map((c) => `${c.id} ${c.updated_at}`).sort().join(), audit, setAudit }}
                         onAddAnswer={(questions) => {
-                          // A few wordings help the note match however it's asked
-                          setNoteStart({ text: `${questions.slice(0, 5).map((question) => `Q: ${question}`).join("\n")}\nA: ` });
+                          setNoteStart({ text: noteForQuestions(questions) });
                           setSetupTab("knowledge");
                         }}
                       />
@@ -554,61 +577,59 @@ export default function Home() {
                 </Grid>
 
                 {/* Preview */}
-                <Grid size={{ xs: 12, md: 7 }} sx={{
-                  p: { xs: 2, sm: 3 },
-                  display: "flex",
-                  flexDirection: "column",
-                  height: { xs: 620, ...panelHeight },
-                  minHeight: { md: 560 },
-                }}>
-                  <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 1.5 }}>
-                    <ToggleButtonGroup
-                      size="small"
-                      exclusive
-                      value={previewMode}
-                      onChange={(_, mode) => switchPreview(mode)}
-                      disabled={chatBusy}
-                      aria-label="Which bot the preview shows"
-                      sx={toggleSx}
-                    >
-                      <ToggleButton value="mine">Your bot</ToggleButton>
-                      <ToggleButton value="sample">Sample: coffee shop</ToggleButton>
-                    </ToggleButtonGroup>
-                    <Typography variant="body2" sx={mutedText}>
-                      {isSample ? "A ready-made example. Its chat isn't saved." : "Your bot on a website, as visitors see it."}
-                      {" "}Click the bubble to chat.
-                    </Typography>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<Code />}
-                      onClick={() => setEmbedOpen(true)}
-                      sx={{ ml: { sm: "auto" }, color: "#d1c4e9", borderColor: "rgba(179, 136, 255, 0.5)", "&:hover": { borderColor: "#b388ff" } }}
-                    >
-                      {embed?.enabled ? "On your website" : "Add to your website"}
-                    </Button>
-                  </Box>
-                  <SitePreview isSample={isSample} bot={activeBot} chatOpen={chatOpen} onToggleChat={() => (chatOpen ? closeChat() : setChatOpen(true))}>
-                    <ChatWindow
-                      bot={activeBot}
-                      messages={activeMessages}
-                      hasSources={(id) => Boolean(sources[id])}
-                      onShowSources={setViewedReply}
-                      streamingReply={streamingReply}
-                      error={chatError}
-                      isLoading={chatBusy}
-                      isPhone={isPhone}
-                      animated
-                      closing={chatClosing}
-                      draft={draft}
-                      onDraftChange={setDraft}
-                      onSend={handleSend}
-                      onStop={() => replyControl.current?.abort()}
-                      onClear={() => (isSample ? handleClearChat() : setConfirmClear(true))}
-                      onClose={closeChat}
-                    />
-                  </SitePreview>
-                </Grid>
+                {(!isNarrow || previewTab) && (
+                  <Grid
+                    size={{ xs: 12, md: 7 }}
+                    {...(isNarrow && { id: "preview-panel", role: "tabpanel", "aria-labelledby": "tab-preview" })}
+                    sx={{
+                      p: { xs: 2, sm: 3 },
+                      display: "flex",
+                      flexDirection: "column",
+                      height: { xs: 620, ...panelHeight },
+                      minHeight: { md: 560 },
+                    }}
+                  >
+                    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 1.5 }}>
+                      <ToggleButtonGroup
+                        size="small"
+                        exclusive
+                        value={previewMode}
+                        onChange={(_, mode) => switchPreview(mode)}
+                        disabled={chatBusy}
+                        aria-label="Which bot the preview shows"
+                        sx={toggleSx}
+                      >
+                        <ToggleButton value="mine">Your bot</ToggleButton>
+                        <ToggleButton value="sample">Sample: coffee shop</ToggleButton>
+                      </ToggleButtonGroup>
+                      <Typography variant="body2" sx={mutedText}>
+                        {isSample ? "A ready-made example. Its chat isn't saved." : "Your bot on a website, as visitors see it."}
+                        {" "}Click the bubble to chat.
+                      </Typography>
+                      {isPhone && loaded.embed && <WebsiteButton enabled={embed?.enabled} onClick={() => setEmbedOpen(true)} sx={{ width: "100%" }} />}
+                    </Box>
+                    <SitePreview isSample={isSample} bot={activeBot} chatOpen={chatOpen} onToggleChat={() => (chatOpen ? closeChat() : setChatOpen(true))}>
+                      <ChatWindow
+                        bot={activeBot}
+                        messages={activeMessages}
+                        hasSources={(id) => Boolean(sources[id])}
+                        onShowSources={setViewedReply}
+                        streamingReply={streamingReply}
+                        error={chatError}
+                        isLoading={chatBusy}
+                        isPhone={isPhone}
+                        animated
+                        closing={chatClosing}
+                        draft={draft}
+                        onDraftChange={setDraft}
+                        onSend={handleSend}
+                        onStop={() => replyControl.current?.abort()}
+                        onClear={() => (isSample ? handleClearChat() : setConfirmClear(true))}
+                        onClose={closeChat}
+                      />
+                    </SitePreview>
+                  </Grid>
+                )}
               </>
             )}
           </Grid>

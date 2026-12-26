@@ -7,9 +7,9 @@ import { fetchJson } from "@/app/firebase";
 import { errorText, linkSx, mutedText } from "@/app/theme";
 import QuestionCard from "./QuestionCard";
 
-// "Find gaps" in the Stats tab: likely questions for this bot, and which ones
+// "Find gaps" in the Knowledge tab: likely questions for this bot, and which ones
 // its knowledge doesn't cover. The page keeps the audit, so it's still there
-// after going to the Knowledge tab to add an answer:
+// after going to another tab:
 // { id, busy, error, results: [{ question, covered }], knowledge, seen }.
 // `knowledgeKey` changes when the knowledge does, and the same questions are
 // then checked again.
@@ -55,7 +55,7 @@ export default function FindGaps({ bot, knowledgeKey, audit, setAudit, onAddAnsw
       </Typography>
       <Typography variant="caption" component="p" sx={{ ...mutedText, mb: 1 }}>
         {bot.identity
-          ? "Thinks up questions your visitors are likely to ask, and checks if your bot's knowledge answers them. They don't count in the numbers above."
+          ? "Thinks up questions your visitors are likely to ask, and checks if your bot's knowledge answers them. They don't count in your Stats."
           : "Fill in \"Who is your bot?\" under \"Your bot\" and save it first, so the questions fit your bot."}
       </Typography>
 

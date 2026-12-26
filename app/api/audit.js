@@ -3,7 +3,7 @@ import { isAnswerable } from "@/app/api/judge";
 import { askModel } from "@/app/api/model";
 import { questionKey } from "@/app/utils";
 
-// "Find gaps" in the Stats tab: questions visitors are likely to ask, checked
+// "Find gaps" in the Knowledge tab: questions visitors are likely to ask, checked
 // against the owner's knowledge before anyone really asks them.
 
 export const AUDIT_QUESTIONS = 10; // questions per audit
