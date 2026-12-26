@@ -99,7 +99,7 @@ async function updateQuestions(userId, ids, values) {
 
 // Whether the user's knowledge has the answer to a question now, or null if
 // that couldn't be decided.
-async function isAnswerable(userId, question) {
+export async function isAnswerable(userId, question) {
   try {
     const documents = await findNotes(userId, question);
     if (documents.length === 0) return false;

@@ -7,6 +7,7 @@ import { fetchJson } from "@/app/firebase";
 import { cardSx, errorText, mutedText } from "@/app/theme";
 import { questionKey } from "@/app/utils";
 import ConfirmDialog from "./ConfirmDialog";
+import FindGaps from "./FindGaps";
 
 const CHART_DAYS = 14;
 const BAR_COLOR = "#9575ff"; // checked against the dark panel: contrast and lightness pass
@@ -168,8 +169,9 @@ function UncoveredItem({ item, onAddAnswer }) {
 }
 
 // The "Stats" tab: what visitors asked the owner's bot, and which questions
-// its knowledge didn't cover, each with a shortcut to add an answer.
-export default function StatsPanel({ onAddAnswer }) {
+// its knowledge didn't cover, each with a shortcut to add an answer. `gaps` is
+// what FindGaps needs from the page.
+export default function StatsPanel({ gaps, onAddAnswer }) {
   const [data, setData] = useState(null); // { days, questions }
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -293,6 +295,8 @@ export default function StatsPanel({ onAddAnswer }) {
           )}
         </>
       )}
+
+      <FindGaps {...gaps} onAddAnswer={onAddAnswer} />
 
       <ConfirmDialog
         open={confirmClear}

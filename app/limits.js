@@ -4,6 +4,8 @@
 export const LIMITS = {
   messagesPerDay: 50, // chat messages a user can send per day
   additionsPerDay: 20, // notes, web pages or files added, edited or refreshed per day
+  auditsPerDay: 3, // times a user can look for gaps in their bot's knowledge per day
+  auditChecksPerDay: 30, // times those questions are checked again per day, after the knowledge changed
   messageChars: 4000, // longest chat message
   noteChars: 20000, // longest note
   fileBytes: 4 * 1024 * 1024, // largest uploaded file (Vercel refuses request bodies over 4.5 MB)

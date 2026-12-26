@@ -82,6 +82,7 @@ export default function Home() {
   const [editing, setEditing] = useState(null); // the note being edited
   const [deleting, setDeleting] = useState(null); // the context waiting for delete confirmation
   const [noteStart, setNoteStart] = useState(null); // { text } to start a new note with, from the Stats tab
+  const [audit, setAudit] = useState(null); // the last "Find gaps" in the Stats tab (see FindGaps); kept until the page reloads
 
   // Chat: saved history for the user's bot; the sample's chat is kept only in this tab
   const [previewMode, setPreviewMode] = useState("mine"); // "mine" or "sample"
@@ -137,6 +138,7 @@ export default function Home() {
       setBotForm(DEFAULT_BOT);
       setMessages([]);
       setContexts([]);
+      setAudit(null);
       setHasSavedBot(false);
       setEmbed(null);
       setEmbedOpen(false);
@@ -545,6 +547,7 @@ export default function Home() {
                     )}
                     {setupTab === "stats" && (
                       <StatsPanel
+                        gaps={{ bot: savedBot, knowledgeKey: contexts.map((c) => `${c.id} ${c.updated_at}`).sort().join(), audit, setAudit }}
                         onAddAnswer={(questions) => {
                           // A few wordings help the note match however it's asked
                           setNoteStart({ text: `${questions.slice(0, 5).map((question) => `Q: ${question}`).join("\n")}\nA: ` });
