@@ -17,7 +17,7 @@ export default function StarterQuestions({ starters, onChange }) {
     <Box role="group" aria-labelledby="starters-heading" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Box>
         <Typography id="starters-heading" variant="body2">Starter questions</Typography>
-        <Typography variant="caption" sx={mutedText}>Buttons under the greeting that visitors can click to ask. Optional.</Typography>
+        <Typography variant="caption" sx={mutedText}>Buttons under the greeting that visitors can click to ask</Typography>
       </Box>
       {boxes.map((text, i) => (
         <TextField
