@@ -4,12 +4,10 @@ import { useRef, useState } from "react";
 import { Box, Button, ButtonBase, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { ExpandLess, ExpandMore, UploadFile } from "@mui/icons-material";
 import { parseColor } from "@/app/bot";
-import { LIMITS } from "@/app/limits";
 import { errorText, fieldSx, mutedText, outlineColor, toggleSx } from "@/app/theme";
 import BotAvatar from "./BotAvatar";
 
 const LOGO_SIZE = 128; // pixels; it's shown at 30, so this stays sharp on any screen
-const STARTER_EXAMPLES = ["What are your opening hours?", "Do you ship abroad?", "How do I return something?"];
 
 // The middle square of an image file, shrunk to LOGO_SIZE, as a data URL small
 // enough to save with the bot's setup. Browsers that can't make WebP use PNG.
@@ -38,9 +36,9 @@ function Choice({ label, note, value, choices, onChange }) {
   );
 }
 
-// The "Look" part of the "Your bot" tab: colors, logo, where the bubble is,
-// and what visitors see first. It opens and closes, to keep the form short. The
-// preview shows changes right away; visitors get them once saved.
+// The "Look" part of the "Your bot" tab: colors, logo and where the bubble
+// is. It opens and closes, to keep the form short. The preview shows changes
+// right away; visitors get them once saved.
 export default function LookSettings({ form, onChange }) {
   const [logoError, setLogoError] = useState("");
   const logoInput = useRef(null);
@@ -62,21 +60,18 @@ export default function LookSettings({ form, onChange }) {
     }
   };
 
-  const setStarter = (index, text) =>
-    onChange({ ...form, starters: STARTER_EXAMPLES.map((_, i) => (i === index ? text : form.starters[i] || "")) });
-
   return (
     <Box component="section" aria-labelledby="look-heading" sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2, borderTop: "1px solid rgba(255, 255, 255, 0.1)" }}>
       <ButtonBase
         onClick={() => setOpened(!open)}
         aria-expanded={open}
         aria-labelledby="look-heading"
-        sx={{ justifyContent: "space-between", textAlign: "left", gap: 1, p: 1, m: -1, borderRadius: 1 }}
+        sx={{ font: "inherit", justifyContent: "space-between", textAlign: "left", gap: 1, p: 1, m: -1, borderRadius: 1 }}
       >
         <Box>
           <Typography id="look-heading" variant="subtitle2" component="h2" sx={{ color: "#b388ff" }}>Look</Typography>
           <Typography variant="caption" component="p" sx={mutedText}>
-            {open ? "The preview shows changes right away. Save to keep them." : "Colors, logo, corner and starter questions"}
+            {open ? "The preview shows changes right away. Save to keep them." : "Colors, logo and corner"}
           </Typography>
         </Box>
         {open ? <ExpandLess sx={mutedText} /> : <ExpandMore sx={mutedText} />}
@@ -137,34 +132,6 @@ export default function LookSettings({ form, onChange }) {
             choices={[["left", "Bottom left"], ["right", "Bottom right"]]}
             onChange={(side) => onChange({ ...form, side })}
           />
-          <TextField
-            label="Message beside the bubble"
-            value={form.teaser}
-            onChange={(e) => onChange({ ...form, teaser: e.target.value })}
-            placeholder="Questions? Ask me anything."
-            helperText="Invites visitors to open the chat. Shown once per visit; leave it empty for none."
-            slotProps={{ htmlInput: { maxLength: LIMITS.botTeaserChars }, inputLabel: { shrink: true } }}
-            size="small"
-            sx={fieldSx}
-          />
-
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Box>
-              <Typography variant="body2">Starter questions</Typography>
-              <Typography variant="caption" sx={mutedText}>Buttons under the greeting that visitors can click to ask. Leave them empty for none.</Typography>
-            </Box>
-            {STARTER_EXAMPLES.map((example, i) => (
-              <TextField
-                key={example}
-                value={form.starters[i] || ""}
-                onChange={(e) => setStarter(i, e.target.value)}
-                placeholder={example}
-                slotProps={{ htmlInput: { maxLength: LIMITS.botStarterChars, "aria-label": `Starter question ${i + 1}` } }}
-                size="small"
-                sx={fieldSx}
-              />
-            ))}
-          </Box>
         </>
       )}
     </Box>

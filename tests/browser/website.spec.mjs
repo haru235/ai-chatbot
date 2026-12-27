@@ -80,8 +80,14 @@ test("the owner's look: a light chat, in the left corner, with a message beside 
   await page.getByRole("button", { name: "Bottom left" }).click();
   await page.getByLabel("Message beside the bubble").fill("Questions? Ask me.");
   await expect(page.getByRole("button", { name: "Questions? Ask me." })).toBeVisible(); // in the preview, before saving
+  await page.getByLabel("Starter question 1").fill("Where is parking?");
+  await page.getByRole("button", { name: "Add another" }).click();
+  await expect(page.getByLabel("Starter question 2")).toBeFocused();
+  await page.keyboard.type("Are dogs welcome?");
+  await page.getByRole("button", { name: "Add another" }).click(); // left empty
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/^Saved\./)).toBeVisible();
+  await expect(page.getByLabel(/^Starter question \d/)).toHaveCount(2);
   const bot = await turnOnWebsite(page);
 
   await page.goto(siteWith(bot, testInfo));
@@ -94,6 +100,7 @@ test("the owner's look: a light chat, in the left corner, with a message beside 
   await expect(teaser).toBeHidden();
   const dialog = chat.getByRole("dialog", { name: "Chat with Pine Helper" });
   await expect(dialog).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(dialog.getByRole("button", { name: "Are dogs welcome?" })).toBeVisible();
   expect((await frame.boundingBox()).x).toBe(16);
 
   // Once per visit

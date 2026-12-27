@@ -6,9 +6,10 @@ import { LIMITS } from "@/app/limits";
 import { fieldSx, mutedText, purpleButtonSx } from "@/app/theme";
 import LookSettings from "./LookSettings";
 import Notice from "./Notice";
+import StarterQuestions from "./StarterQuestions";
 
-// The "Your bot" tab: who the bot is, what it does when it doesn't know, and
-// how its chat looks. Edits stay in the form until saved. Until then the chat
+// The "Your bot" tab: what visitors read first, who the bot is, what it does
+// when it doesn't know, and how its chat looks. Edits stay in the form until saved. Until then the chat
 // answers with the saved setup, but the preview already shows the new look.
 export default function BotSettings({ form, onChange, saved, saving, notice, onSave }) {
   const changed = JSON.stringify(cleanBot(form)) !== JSON.stringify(saved);
@@ -32,14 +33,25 @@ export default function BotSettings({ form, onChange, saved, saving, notice, onS
         sx={fieldSx}
       />
       <TextField
+        label="Message beside the bubble"
+        value={form.teaser}
+        onChange={setField("teaser")}
+        placeholder="Questions? Ask me anything."
+        helperText="Optional. Invites visitors to open the chat, once per visit."
+        slotProps={{ htmlInput: { maxLength: LIMITS.botTeaserChars }, inputLabel: { shrink: true } }}
+        size="small"
+        sx={fieldSx}
+      />
+      <TextField
         label="Greeting"
         value={form.greeting}
         onChange={setField("greeting")}
-        helperText={`The first message visitors see · ${counter("greeting", LIMITS.botGreetingChars)}`}
+        helperText={`The first message in the chat · ${counter("greeting", LIMITS.botGreetingChars)}`}
         slotProps={{ htmlInput: { maxLength: LIMITS.botGreetingChars } }}
         size="small"
         sx={fieldSx}
       />
+      <StarterQuestions starters={form.starters} onChange={(starters) => onChange({ ...form, starters })} />
       <TextField
         label="Who is your bot?"
         value={form.identity}
