@@ -66,7 +66,7 @@ export default function LookSettings({ form, onChange }) {
         onClick={() => setOpened(!open)}
         aria-expanded={open}
         aria-labelledby="look-heading"
-        sx={{ font: "inherit", justifyContent: "space-between", textAlign: "left", gap: 1, p: 1, m: -1, borderRadius: 1 }}
+        sx={{ font: "inherit", justifyContent: "space-between", textAlign: "left", gap: 1, py: 1, my: -1, borderRadius: 1 }}
       >
         <Box>
           <Typography id="look-heading" variant="subtitle2" component="h2" sx={{ color: "#b388ff" }}>Look</Typography>

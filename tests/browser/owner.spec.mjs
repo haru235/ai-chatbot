@@ -121,3 +121,17 @@ test("signing out leaves nothing behind for the next person", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("");
   await expect(page.getByRole("log").getByText("Do you sell giftcards?")).toHaveCount(0);
 });
+
+test("the setup panel never scrolls sideways", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  const panel = page.locator("#setup-panel");
+  for (const width of [1366, 1130, 900]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const name of ["Your bot", "Knowledge", "Stats"]) {
+      await openTab(page, name);
+      const extra = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(extra, `${name} at ${width} pixels`).toBe(0);
+    }
+  }
+});
