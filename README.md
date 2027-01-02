@@ -12,6 +12,7 @@ ConvoCraft lets you build a support chatbot for a website and try it the way vis
 - A preview of a website with the chat in a floating bubble, full screen on phones
 - A Stop button for long replies, a typing indicator, Copy on each reply, and scrolling that doesn't pull you down while you read
 - Teach it with notes, web pages and files (PDF, Word .docx, text, Markdown), then see, edit, refresh or delete them under "Knowledge"
+- Web pages are checked for changes once a day. If one can't be read, or comes back with much less text, the bot keeps the copy it has and "Knowledge" says so
 - Text recognition for scanned PDFs and photos of text (PNG, JPG, WebP)
 - Retrieval-augmented answers: notes are split by structure, embedded with OpenAI and searched with pgvector in Supabase; each user's notes are private
 - "Answer only from its knowledge", or let it answer general questions too
@@ -74,7 +75,7 @@ Before you begin, ensure you have met the following requirements:
    OPENAI_API_KEY=your_openai_api_key
    ```
 
-   Optional: set `CRON_SECRET` to any random string. The daily keep-alive job (`vercel.json` calls `/api/keepalive`) then only answers Vercel's scheduler. The job runs one tiny query a day so the free Supabase project is never paused for inactivity.
+   Optional: set `CRON_SECRET` to any random string. The two daily jobs in `vercel.json` then only answer Vercel's scheduler. `/api/checkPages` checks saved web pages for changes. `/api/keepalive` runs one tiny query a day so the free Supabase project is never paused for inactivity.
 
 6. Run the development server:
 

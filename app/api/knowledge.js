@@ -11,6 +11,7 @@ import { LIMITS } from "@/app/limits";
 // pieces are rows in "documents" that point to it.
 
 const EMBED_BATCH = 20; // pieces embedded per OpenAI request
+const DELETE_BATCH = 50; // pieces deleted per request, as their ids go in its address
 
 // Streams the saving of knowledge: { percentage } lines, then
 // { done, contextId }, or { error } with a message for the user.
@@ -29,26 +30,8 @@ export function saveKnowledge(user, prepare) {
         return context;
       });
 
-      const usable = pieces.filter((piece) => piece.content.split(" ").length >= 2);
-      if (usable.length === 0) throw new UserError("No readable text was found.");
-      if (usable.length > LIMITS.piecesPerContext) {
-        throw new UserError(`That's too long to add: it would make ${usable.length} pieces, and the limit is ${LIMITS.piecesPerContext}. Try something shorter.`);
-      }
-
       // Embed everything first, so a failure leaves the saved copy as it was
-      const rows = [];
-      for (let i = 0; i < usable.length; i += EMBED_BATCH) {
-        const batch = usable.slice(i, i + EMBED_BATCH);
-        const embeddings = await getEmbeddings(batch.map((piece) => piece.content));
-        batch.forEach((piece, j) => rows.push({
-          content: piece.content,
-          embedding: embeddings[j],
-          metadata: { source: piece.metadata.source, by: user.uid, kind: context.kind },
-          context_id: context.id,
-        }));
-        send({ percentage: Math.round((rows.length / usable.length) * 90) });
-      }
-
+      const rows = await embedPieces(user.uid, context, usablePieces(pieces), (share) => send({ percentage: Math.round(share * 90) }));
       await replaceDocuments(context, text, rows);
       created = null; // saved: keep it
       await knowledgeChanged(user.uid);
@@ -67,6 +50,34 @@ export function saveKnowledge(user, prepare) {
       });
     }
   });
+}
+
+// The pieces worth searching. Throws a UserError if there are none, or too many.
+export function usablePieces(pieces) {
+  const usable = pieces.filter((piece) => piece.content.split(" ").length >= 2);
+  if (usable.length === 0) throw new UserError("No readable text was found.");
+  if (usable.length > LIMITS.piecesPerContext) {
+    throw new UserError(`That's too long to add: it would make ${usable.length} pieces, and the limit is ${LIMITS.piecesPerContext}. Try something shorter.`);
+  }
+  return usable;
+}
+
+// The context's rows for "documents": its pieces with their embeddings.
+// onProgress gets the share done so far, up to 1.
+export async function embedPieces(userId, context, pieces, onProgress = () => {}) {
+  const rows = [];
+  for (let i = 0; i < pieces.length; i += EMBED_BATCH) {
+    const batch = pieces.slice(i, i + EMBED_BATCH);
+    const embeddings = await getEmbeddings(batch.map((piece) => piece.content));
+    batch.forEach((piece, j) => rows.push({
+      content: piece.content,
+      embedding: embeddings[j],
+      metadata: { source: piece.metadata.source, by: userId, kind: context.kind },
+      context_id: context.id,
+    }));
+    onProgress(rows.length / pieces.length);
+  }
+  return rows;
 }
 
 // Whether a string could be a context id (a UUID), before asking the database
@@ -114,15 +125,23 @@ export async function findOrCreateContext(userId, kind, { text, source }) {
 }
 
 // Swaps the context's searchable pieces for new ones, and saves a note's
-// latest text.
-async function replaceDocuments(context, text, rows) {
-  const { error: deleteError } = await supabase.from("documents").delete().eq("context_id", context.id);
-  if (deleteError) throw deleteError;
+// latest text. The new pieces go in before the old ones are deleted, so a
+// failure in between never leaves the bot without them.
+export async function replaceDocuments(context, text, rows) {
+  const { data: old, error: oldError } = await supabase.from("documents").select("id").eq("context_id", context.id);
+  if (oldError) throw oldError;
   const { error: insertError } = await supabase.from("documents").insert(rows);
   if (insertError) throw insertError;
+  const ids = (old ?? []).map((row) => row.id);
+  for (let i = 0; i < ids.length; i += DELETE_BATCH) {
+    const { error: deleteError } = await supabase.from("documents").delete().in("id", ids.slice(i, i + DELETE_BATCH));
+    if (deleteError) throw deleteError;
+  }
 
-  const changes = { updated_at: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const changes = { updated_at: now };
   if (context.kind === "text") Object.assign(changes, { title: noteTitle(text), content: text });
+  if (context.kind === "url") Object.assign(changes, { checked_at: now, failing_since: null });
   const { error } = await supabase.from("contexts").update(changes).eq("id", context.id);
   if (error) throw error;
 }

@@ -19,3 +19,11 @@ export async function readJsonBody(req) {
     return null;
   }
 }
+
+// Whether a call may run a daily job. Vercel sends "Authorization: Bearer
+// <CRON_SECRET>" on scheduled calls when that environment variable is set. If
+// it isn't, anyone may: the jobs do nothing harmful when called often.
+export function isScheduler(req) {
+  const secret = process.env.CRON_SECRET;
+  return !secret || req.headers.get("authorization") === `Bearer ${secret}`;
+}

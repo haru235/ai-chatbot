@@ -16,7 +16,7 @@ export async function GET(req) {
 
   const { data, error } = await supabase
     .from("contexts")
-    .select("id, kind, title, source, content, created_at, updated_at, documents(count)")
+    .select("*, documents(count)")
     .eq("user_id", user.uid)
     .order("updated_at", { ascending: false });
 
@@ -25,8 +25,8 @@ export async function GET(req) {
     return jsonError("Couldn't load your knowledge.", 500);
   }
 
-  const contexts = data.map(({ documents, ...context }) => ({
-    ...context,
+  const contexts = data.map(({ id, kind, title, source, content, updated_at, checked_at, failing_since, documents }) => ({
+    id, kind, title, source, content, updated_at, checked_at, failing_since,
     pieces: documents?.[0]?.count ?? 0,
   }));
   return NextResponse.json({ contexts });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/app/api/clients";
-import { jsonError } from "@/app/api/http";
+import { isScheduler, jsonError } from "@/app/api/http";
 
 // Supabase pauses free projects after a week without database activity.
 // A Vercel Cron Job (see vercel.json) calls this once a day to run one tiny
@@ -10,12 +10,7 @@ import { jsonError } from "@/app/api/http";
 export const dynamic = "force-dynamic";
 
 export async function GET(req) {
-  // Vercel sends "Authorization: Bearer <CRON_SECRET>" on scheduled calls when
-  // a CRON_SECRET environment variable is set. If it is set, require it.
-  const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
-    return jsonError("Unauthorized", 401);
-  }
+  if (!isScheduler(req)) return jsonError("Unauthorized", 401);
 
   const { error } = await supabase.from("documents").select("id").limit(1);
 

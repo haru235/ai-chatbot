@@ -122,6 +122,18 @@ test("signing out leaves nothing behind for the next person", async ({ page }) =
   await expect(page.getByRole("log").getByText("Do you sell giftcards?")).toHaveCount(0);
 });
 
+test("the list says when web pages were checked, and if one can't be read", async ({ page }) => {
+  const entry = { kind: "url", title: null, content: null, pieces: 2, updated_at: "2026-12-20T12:00:00Z" };
+  await page.route("**/api/contexts", (route) => route.fulfill({ json: { contexts: [
+    { ...entry, id: "1", source: "https://pine.example/menu", checked_at: new Date().toISOString(), failing_since: null },
+    { ...entry, id: "2", source: "https://pine.example/hours", checked_at: new Date().toISOString(), failing_since: "2026-12-24T12:00:00Z" },
+  ] } }));
+  await signIn(page);
+  await openTab(page, "Knowledge");
+  await expect(page.getByText("Web page · 2 pieces · checked today")).toBeVisible();
+  await expect(page.getByText(/^Couldn't be read since .*24.*Your bot uses the copy from .*20/)).toBeVisible();
+});
+
 test("the setup panel never scrolls sideways", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Look", exact: true }).click();

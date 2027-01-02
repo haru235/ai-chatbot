@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
             <ul>
               <li><strong>Your Google sign-in:</strong> your name, email address, profile picture address and an account ID. ConvoCraft never sees your Google password.</li>
               <li><strong>Your bot:</strong> its name, instructions, colors, logo and other settings.</li>
-              <li><strong>Its knowledge:</strong> the text of your notes, web pages and files, with file names and page addresses. The files themselves aren&apos;t kept, only their text.</li>
+              <li><strong>Its knowledge:</strong> the text of your notes, web pages and files, with file names and page addresses. The files themselves aren&apos;t kept, only their text. Web pages are read again once a day to keep the text current.</li>
               <li><strong>Your chat:</strong> your messages and your bot&apos;s replies. The sample coffee shop chat isn&apos;t saved.</li>
               <li><strong>Stats:</strong> the questions your bot was asked and whether it could answer them. Questions older than 90 days are removed the next time your bot is asked something.</li>
               <li><strong>Daily counts:</strong> how many messages, additions and searches for gaps you made each day, for the daily limits.</li>

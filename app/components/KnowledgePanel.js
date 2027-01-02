@@ -15,6 +15,20 @@ const FILE_EXTENSIONS = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg"
 const KIND_ICONS = { url: Language, file: Description, text: Notes };
 const KIND_NAMES = { url: "Web page", file: "File", text: "Note" };
 
+// A date on its own, or "today"
+function day(time) {
+  const date = new Date(time).toLocaleDateString();
+  return date === new Date().toLocaleDateString() ? "today" : date;
+}
+
+// What the list says under each entry. Web pages are checked for changes daily
+// (app/api/webPages.js), so they say when that last happened.
+function describeEntry({ kind, pieces, updated_at, checked_at }) {
+  const size = `${pieces} piece${pieces === 1 ? "" : "s"}`;
+  const when = kind === "url" && checked_at ? `checked ${day(checked_at)}` : new Date(updated_at).toLocaleDateString();
+  return `${KIND_NAMES[kind] || "Note"} · ${size} · ${when}`;
+}
+
 // The "Knowledge" tab: add notes, web pages and files, and manage what's been
 // added. onAdd gets { text }, { url } or { file } and resolves to true once
 // the addition is saved. noteStart ({ text }) starts it with a note, such as a
@@ -145,6 +159,7 @@ export default function KnowledgePanel({
           inputRef={noteBox}
           rows={mode === "url" ? 1 : 4}
           fullWidth
+          helperText={mode === "url" ? "Checked once a day, so changes reach your bot by themselves" : undefined}
           slotProps={{ inputLabel: { shrink: true } }}
           sx={{ mb: 2, ...fieldSx }}
         />
@@ -182,8 +197,10 @@ export default function KnowledgePanel({
               <Typography variant="body2" noWrap title={isPage ? context.source : context.content || context.title}>
                 {isPage ? describeSource({ source: context.source }) : context.title}
               </Typography>
-              <Typography variant="caption" sx={mutedText}>
-                {KIND_NAMES[context.kind] || "Note"} · {context.pieces} piece{context.pieces === 1 ? "" : "s"} · {new Date(context.updated_at).toLocaleDateString()}
+              <Typography variant="caption" component="p" sx={context.failing_since ? errorText : mutedText}>
+                {context.failing_since
+                  ? `Couldn't be read since ${new Date(context.failing_since).toLocaleDateString()}. Your bot uses the copy from ${new Date(context.updated_at).toLocaleDateString()}.`
+                  : describeEntry(context)}
               </Typography>
             </Box>
             {context.kind === "file" ? null : isPage ? (

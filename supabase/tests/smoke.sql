@@ -29,6 +29,9 @@ begin
   assert (select count(*) from match_documents(near, 0.5, 5, 'test-user')) = 1, 'owner finds their piece';
   assert (select count(*) from match_documents(near, 0.5, 5, 'someone-else')) = 0, 'others find nothing';
 
+  -- New knowledge counts as just checked, and isn't failing
+  assert (select checked_at > now() - interval '1 minute' and failing_since is null from contexts where id = context_id), 'starts as checked';
+
   -- Deleting a context deletes its pieces
   delete from contexts where id = context_id;
   assert (select count(*) from documents where metadata->>'by' = 'test-user') = 0, 'pieces deleted with context';
